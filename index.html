@@ -193,9 +193,10 @@ td button{min-height:36px;padding:4px 10px;font-size:14px}
   <div><label for="n-k">k (Gy/day)</label><input id="n-k" type="number" step="any" min="0"></div>
   <div><label for="n-tk">Tk (days)</label><input id="n-tk" type="number" step="any" min="0"></div>
   <div class="src" style="grid-column:1/-1"><label for="n-src">Reference</label><input id="n-src" type="text"></div>
-  <div class="actions"><button id="n-add" type="button">Add / update tissue</button></div>
+  <div class="actions"><button id="n-add" type="button">Add tissue</button><button id="n-cancel" type="button" class="ghost" hidden>Cancel</button></div>
+  <p id="n-mode" class="msg warn" style="grid-column:1/-1;margin:0" hidden></p>
 </div>
-<p style="margin-top:16px">Any value can be changed, including Tk and the built-in entries: press Edit, change the values and the reference, then "Add / update". An edited built-in entry replaces the original until you press "Restore original". Several at once: fill the CSV template in Excel (columns tissue, alpha_beta_gy, k_gy_per_day, tk_days, reference) and import it; rows with an existing name update that tissue.</p>
+<p style="margin-top:16px">Any value can be changed, including Tk and the built-in entries: press Edit, change the values and the reference, then "Save changes", or "Cancel" to leave it as it was. An edited built-in entry replaces the original until you press "Restore original". Several at once: fill the CSV template in Excel (columns tissue, alpha_beta_gy, k_gy_per_day, tk_days, reference) and import it; rows with an existing name update that tissue.</p>
 <div class="dbrow">
   <button id="lib-tpl" type="button" class="ghost">Download CSV template</button>
   <label style="display:inline-flex;align-items:center;min-height:44px;padding:8px 16px;border:1px solid var(--ink);border-radius:8px;font-weight:600;cursor:pointer;color:var(--ink)">Import CSV<input id="lib-csv" type="file" accept=".csv,text/csv" hidden></label>
@@ -521,18 +522,28 @@ $('tissue').addEventListener('change', e => {
   }
   calc();
 });
+// Edit mode: the form shows which tissue is being edited, with Save changes and Cancel.
+let editing = null;
+const N = ['n-name','n-ab','n-k','n-tk','n-src'];
+function editMode(name){
+  editing = name; $('n-add').textContent = 'Save changes'; $('n-cancel').hidden = false;
+  $('n-mode').hidden = false; $('n-mode').textContent = `Editing ${name}. Change the values, then Save changes or Cancel.`;
+}
+function endEdit(){ editing = null; $('n-add').textContent = 'Add tissue'; $('n-cancel').hidden = true; $('n-mode').hidden = true; N.forEach(i => $(i).value = ''); }
+$('n-cancel').addEventListener('click', () => { const n = editing; endEdit(); libMsg(n ? `Edit of ${n} cancelled, nothing changed.` : ''); });
 $('n-add').addEventListener('click', () => {
   const name = $('n-name').value.trim(), ab = num('n-ab'), src = $('n-src').value.trim();
   if (!name || !(ab > 0) || !src) { $('libmsg').className = 'msg err'; $('libmsg').textContent = 'Name, α/β and reference are required.'; return; }
-  const was = upsert({name, ab, k: num('n-k'), tk: num('n-tk'), src});
-  const ok = save(); renderLib();
-  ['n-name','n-ab','n-k','n-tk','n-src'].forEach(i => $(i).value = '');
+  // Renaming an edited personal tissue replaces the old entry instead of adding a second one.
+  if (editing && editing.toLowerCase() !== name.toLowerCase()){ const o = mine(editing); if (o >= 0) lib.splice(o, 1); }
+  const wasEdit = editing, was = upsert({name, ab, k: num('n-k'), tk: num('n-tk'), src});
+  const ok = save(); renderLib(); endEdit();
   $('libmsg').className = ok ? 'msg' : 'msg warn';
-  $('libmsg').textContent = ok ? `${was ? 'Updated' : 'Added'} ${name}.` : 'Saved for this session only; this browser does not allow saving.';
+  $('libmsg').textContent = ok ? `${wasEdit ? 'Saved changes to' : was ? 'Updated' : 'Added'} ${name}.` : 'Saved for this session only; this browser does not allow saving.';
 });
 $('libtable').addEventListener('click', e => {
   const ed = e.target.dataset.edit, be = e.target.dataset.bedit;
-  if (be != null || ed != null){ const t = be != null ? BUILTIN[be] : lib[ed]; $('n-name').value = t.name; $('n-ab').value = t.ab ?? ''; $('n-k').value = t.k ?? ''; $('n-tk').value = t.tk ?? ''; $('n-src').value = t.src; $('n-name').focus(); return; }
+  if (be != null || ed != null){ const t = be != null ? BUILTIN[be] : lib[ed]; editMode(t.name); $('n-name').value = t.name; $('n-ab').value = t.ab ?? ''; $('n-k').value = t.k ?? ''; $('n-tk').value = t.tk ?? ''; $('n-src').value = t.src; $('n-name').focus(); return; }
   const i = e.target.dataset.del; if (i == null) return;
   lib.splice(Number(i), 1); save(); renderLib();
 });
