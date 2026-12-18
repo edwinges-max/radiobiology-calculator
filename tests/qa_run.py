@@ -18,7 +18,7 @@ def txt(pg,s): return pg.inner_text(s).replace('\n',' | ')
 with sync_playwright() as p:
   br=p.chromium.launch(); ctx=br.new_context(accept_downloads=True); pg=ctx.new_page(); errs=[]
   pg.on('pageerror',lambda x:errs.append(str(x)))
-  pg.route('**/fonts.*/**',lambda r:r.abort()); pg.goto('file://index.html')
+  pg.route('**/fonts.*/**',lambda r:r.abort()); pg.goto('file://" + __import__("os").path.abspath("index.html") + "')
   for i,v in [('p-name','QA Patient'),('p-id','QA-001'),('p-dx','QA diagnosis'),('p-appr','Dr. QA Approver')]: pg.fill('#'+i,v)
   pg.dispatch_event('#p-appr','change')
   def dl(name):

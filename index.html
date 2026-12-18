@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Radiobiology calculator</title>
 <meta name="claude:search" content="A linear-quadratic radiobiology calculator for radiotherapy. It corrects dose per fraction after the first fractions, adds fractions after a treatment interruption, recalculates the number of fractions after a change in dose per fraction, and computes BED and EQD2. Clean white tool with a yellow highlight on the key result, similar to a clinical dose calculator.">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#101418">
+<link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -109,6 +112,11 @@ legend{font-weight:700;padding:0 6px}
     <div><label for="g-d">d (cGy)</label><input id="g-d" type="number" min="0" step="any" value="200"></div>
     <div><label for="g-np">Prescribed fractions</label><input id="g-np" type="number" min="0" step="1" value="25"></div>
     <div><label for="g-na">Fractions delivered</label><input id="g-na" type="number" min="0" step="1" value="10"></div>
+  </div></fieldset>
+  <fieldset><legend>Time factor (optional)</legend><div class="grid">
+    <div><label for="g-tp">Planned overall time (days)</label><input id="g-tp" type="number" min="0" step="any" placeholder="none"></div>
+    <div><label for="g-tk">Tk (days)</label><input id="g-tk" type="number" min="0" step="any" placeholder="none"></div>
+    <div style="grid-column:1/-1"><label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input id="g-ext" type="checkbox" style="width:22px;min-height:22px"> Extra fractions also extend treatment (1.4 days each, 5 fractions per week)</label></div>
   </div></fieldset>
 </div>
 <div class="result" id="r-gap" aria-live="polite" style="margin-top:16px"></div>
@@ -245,9 +253,42 @@ td button{min-height:36px;padding:4px 10px;font-size:14px}
 <h2>Report</h2>
 <p>Same layout as the department compensation report. Patient details are never saved. Download the Word file to edit it later, or print and choose "Save as PDF".</p>
 <div id="pt" class="grid"></div>
-<div class="btns"><button id="docx" type="button">Download Word (.docx)</button><button id="print" type="button" class="ghost">Print / save as PDF</button></div>
+<div class="btns"><button id="docx" type="button">Download Word (.docx)</button><button id="print" type="button" class="ghost">Print / save as PDF</button><button id="dbsave" type="button" class="ghost">Save to database</button></div>
 <p id="printmsg" class="msg warn" aria-live="polite"></p>
 <div class="pagewrap" id="pagewrap"><div class="page" id="page"></div></div>
+</div></section>
+<style>
+.dbs{border-top:1px solid var(--line);padding:8px 0 48px}
+.dbs p{color:var(--mut);margin:4px 0 12px;max-width:70ch;font-size:15px}
+.dbrow{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin:8px 0}
+.dbrow>div{min-width:200px;flex:1 1 200px;max-width:320px}
+#dbtable td{font-size:14px}
+</style>
+<section class="dbs"><div class="wrap">
+<details class="fold" id="dbfold"><summary>Patient database <span>encrypted, this device only</span></summary>
+<p>Saved calculations stay on this device, encrypted with your passphrase. Nothing is sent anywhere. If the passphrase is lost the records cannot be recovered, so keep backups.</p>
+<div id="dblocked">
+  <div class="dbrow">
+    <div><label for="db-pass">Passphrase</label><input id="db-pass" type="password" autocomplete="off"></div>
+    <div id="db-pass2-wrap" hidden><label for="db-pass2">Repeat passphrase</label><input id="db-pass2" type="password" autocomplete="off"></div>
+    <button id="db-unlock" type="button">Unlock</button>
+  </div>
+</div>
+<div id="dbopen" hidden>
+  <div class="dbrow">
+    <label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input id="db-noname" type="checkbox" style="width:22px;min-height:22px"> Save ID only, without patient name</label>
+  </div>
+  <div class="dbrow">
+    <div><label for="db-q">Search</label><input id="db-q" type="search" autocomplete="off" placeholder="Name, ID or diagnosis"></div>
+    <button id="db-xlsx" type="button">Export Excel</button>
+    <button id="db-backup" type="button" class="ghost">Backup</button>
+    <label class="ghost" style="display:inline-flex;align-items:center;min-height:44px;padding:8px 16px;border:1px solid var(--ink);border-radius:8px;font-weight:600;cursor:pointer;color:var(--ink)">Restore<input id="db-restore" type="file" accept=".json,application/json" hidden></label>
+    <button id="db-lock" type="button" class="ghost">Lock</button>
+  </div>
+  <div id="dbtable"></div>
+</div>
+<p id="dbmsg" class="msg" aria-live="polite"></p>
+</details>
 </div></section>
 
 <script>
@@ -274,9 +315,16 @@ const LQ = {
     const d = LQ.solveD(rem, m, ab);
     return {bedP, bedA, rem, m, d};
   },
-  interruption({R, d, ab, k}){
-    const lost = k * R, per = LQ.bedPerFx(d, ab), n = lost / per;
-    return {lost, per, n};
+  // Gap correction. Without Tk and Tp: lost BED = k·R (spreadsheet method).
+  // With Tk and Tp: only days beyond Tk count, lost = k·[max(0, T_end − Tk) − max(0, Tp − Tk)].
+  // ext (days per extra fraction, e.g. 1.4 for 5 fractions/week) adds the time the extra fractions take.
+  interruption({R, d, ab, k, Tk = null, Tp = null, ext = 0}){
+    const per = LQ.bedPerFx(d, ab), timed = Tk != null && Tp != null;
+    const lostFor = n => timed ? k * (Math.max(0, Tp + R + n * ext - Tk) - Math.max(0, Tp - Tk)) : k * (R + n * ext);
+    if (ext > 0 && k * ext >= per) return {error: 'Each extra fraction adds more repopulation than it recovers (k × days per fraction ≥ BED per fraction).', per};
+    let n = lostFor(0) / per;
+    for (let i = 0; i < 200; i++){ const nn = lostFor(n) / per; if (Math.abs(nn - n) < 1e-10){ n = nn; break; } n = nn; }
+    return {lost: lostFor(n), lostGap: lostFor(0), per, n, timed};
   },
   fractionChange({nP, dP, nA, dA, ab}){
     const bedP = LQ.bed(nP, dP, ab), bedA = LQ.bed(nA, dA, ab), rem = bedP - bedA, per = LQ.bedPerFx(dP, ab);
@@ -352,23 +400,36 @@ function first(){
     formula('BED = n·d·(1 + d/(α/β)). New d solves m·d·(1 + d/(α/β)) = BED<sub>presc</sub> − BED<sub>deliv</sub>.');
 }
 
+function gapArgs(){
+  const Tp = num('g-tp'), Tk = num('g-tk');
+  return {R: num('g-r'), d: num('g-d')/100, ab: num('ab'), k: num('k'), Tk: Tp != null && Tk != null ? Tk : null, Tp: Tp != null && Tk != null ? Tp : null, ext: $('g-ext').checked ? 1.4 : 0};
+}
+function gapFormula(r, ext){
+  const base = r.timed ? 'k·[max(0, T<sub>end</sub> − Tk) − max(0, T<sub>p</sub> − Tk)]' : 'k·R';
+  return `n<sub>extra</sub> = ${base} / [d·(1 + d/(α/β))]` + (ext ? ', with T<sub>end</sub> = T<sub>p</sub> + R + 1.4·n' : r.timed ? ', with T<sub>end</sub> = T<sub>p</sub> + R' : '');
+}
 function gap(){
   const out = $('r-gap'), ab = needAB(), k = num('k'); REP.gap = null;
   if (ab == null) return out.innerHTML = msg('Enter α/β.');
   if (!(k > 0)) return out.innerHTML = msg('Enter k. Without k the gap correction cannot be calculated (it would silently give 0 extra fractions).');
   if (!pos('g-r','g-d') || !(num('g-d') > 0)) return out.innerHTML = msg('Enter gap length and dose per fraction.');
-  const d = num('g-d')/100, r = LQ.interruption({R: num('g-r'), d, ab, k});
-  REP.gap = {title:'Treatment interruption correction', inputs:[['R (days)', num('g-r')],['d (cGy)', num('g-d')]],
-    results:[['Increased fractions', Math.round(r.n)+' (exact '+f(r.n)+')'],['BED lost k·R', f(r.lost)+' Gy'],['BED per fraction', f(r.per,3)+' Gy'],['Extra physical dose', f(r.n*num('g-d'),0)+' cGy']],
-    formula:'n(extra) = k·R / [d·(1 + d/(α/β))]'};
+  const A = gapArgs(), r = LQ.interruption(A), half = (num('g-tp') == null) !== (num('g-tk') == null);
+  if (r.error) return out.innerHTML = msg(r.error);
+  const lostLbl = r.timed ? 'BED lost (days beyond Tk)' : 'BED lost (k·R)';
+  REP.gap = {title:'Treatment interruption correction', inputs:[['R (days)', num('g-r')],['d (cGy)', num('g-d')], ...(r.timed ? [['Planned time (days)', A.Tp],['Tk (days)', A.Tk]] : []), ...(A.ext ? [['Extension per extra fraction', '1.4 days']] : [])],
+    results:[['Increased fractions', Math.round(r.n)+' (exact '+f(r.n)+')'],[lostLbl, f(r.lost)+' Gy'],['BED per fraction', f(r.per,3)+' Gy'],['Extra physical dose', f(r.n*num('g-d'),0)+' cGy']],
+    formula: gapFormula(r, A.ext).replace(/<\/?sub>/g, '')};
+  const note = r.timed ? (r.lostGap === 0 ? 'The treatment still ends before Tk, so the gap costs no BED.' : 'Only days beyond Tk are counted.') : 'Without planned time and Tk, every gap day counts (spreadsheet method).';
   out.innerHTML = key(`${Math.round(r.n)} fractions`, `extra at ${num('g-d')} cGy · exact ${f(r.n)}, rounded to the nearest whole fraction`) +
     rows([
-      ['BED lost (k·R)', f(r.lost)+' Gy'],
+      [lostLbl, f(r.lost)+' Gy'],
+      ...(A.ext ? [['of which from the gap alone', f(r.lostGap)+' Gy']] : []),
       ['BED per fraction', f(r.per, 3)+' Gy'],
       ['Extra physical dose', f(r.n*num('g-d'), 0)+' cGy']
     ]) +
-    msg('R counts every calendar day the overall time is extended. The extra fractions themselves lengthen treatment; this is not added. Check Tk for your tissue before applying.', 'warn') +
-    srcLine() + formula('n<sub>extra</sub> = k·R / [d·(1 + d/(α/β))]');
+    msg(note + (A.ext ? '' : ' The time taken by the extra fractions is not added unless the box is ticked.'), 'warn') +
+    (half ? msg('Enter both planned overall time and Tk to use the time factor.', 'warn') : '') +
+    srcLine() + formula(gapFormula(r, A.ext));
 }
 
 function dpf(){
@@ -443,7 +504,7 @@ $('tissue').addEventListener('change', e => {
   if (!t) $('src').value = '';
   if (t){
     $('ab').value = t.ab ?? ''; $('k').value = t.k ?? ''; $('src').value = t.src || '';
-    $('b-tk').value = t.tk ?? '';
+    $('b-tk').value = t.tk ?? ''; $('g-tk').value = t.tk ?? '';
     const tp = $('p-tumour'); if (tp) tp.value = t.name;
   }
   calc();
@@ -486,10 +547,11 @@ function model(){
     const R = num('g-r'), d = num('g-d'), np = num('g-np'), na = num('g-na');
     if (!(k > 0)) return 'Enter k.';
     if (!(d > 0) || R == null || np == null || na == null) return 'Fill in gap days, dose per fraction, prescribed fractions and fractions delivered in the Treatment interruption tab.';
-    const n = Math.round(LQ.interruption({R, d: d/100, ab, k}).n), dG = d/100;
+    const gr = LQ.interruption({...gapArgs(), R, d: d/100, ab, k}); if (gr.error) return gr.error;
+    const n = Math.round(gr.n), dG = d/100;
     return {h1: 'Compensation of dose for missed treatment days', cap: 'Figure 1: Calculation of dose Compensation',
       fig: {title: 'TREATMENT INTERRUPTION CORRECTION', bullet: 'THE NUMBER OF SESSIONS IS INCREASED, EQUAL DOSE PER FRACTION', instr: INSTR.gap, tumour,
-        pairs: {inputs: [['R (days)', R], ['d (cGy)', d]], results: [['n', n]]}},
+        pairs: {inputs: [['R (days)', R], ['d (cGy)', d], ...(gr.timed ? [['Tp (days)', num('g-tp')], ['Tk (days)', num('g-tk')]] : [])], results: [['n', n]]}},
       an: [
         ['Patient received ', B(g2(na*dG)), ' Gy in ', B(na), ' fractions but due to an interruption of the treatment the patient lost ', B(R), ' days in the scheduled scheme, therefore it will be necessary to add more fractions.'],
         n > 0 ? ['According to the radiobiological calculation made, the patient needs to receive ', B(n), n === 1 ? ' fraction of ' : ' fractions of ', B(g2(dG)), ' Gy to complete the treatment. Total dose will be ', B(g2((np + n)*dG)), ' Gy.']
@@ -615,7 +677,7 @@ function docXML(m){
 // Minimal ZIP writer (stored, no compression).
 const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++){ let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
 const crc32 = u => { let c = 0xFFFFFFFF; for (let i = 0; i < u.length; i++) c = CRC[(c ^ u[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
-function zip(files){
+function zip(files, type = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'){
   const enc = new TextEncoder(), chunks = [], central = []; let off = 0;
   for (const [name, data] of files){
     const nb = enc.encode(name), crc = crc32(data), h = new DataView(new ArrayBuffer(30));
@@ -627,7 +689,7 @@ function zip(files){
   }
   const cs = central.reduce((a, b) => a + b.length, 0), e = new DataView(new ArrayBuffer(22));
   [[0,0x06054b50,4],[4,0,2],[6,0,2],[8,files.length,2],[10,files.length,2],[12,cs,4],[16,off,4],[20,0,2]].forEach(([o,v,s]) => s === 4 ? e.setUint32(o, v, true) : e.setUint16(o, v, true));
-  return new Blob([...chunks, ...central, new Uint8Array(e.buffer)], {type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
+  return new Blob([...chunks, ...central, new Uint8Array(e.buffer)], {type});
 }
 const b64u8 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 function buildDocx(){
@@ -637,11 +699,14 @@ function buildDocx(){
   for (const k in DOCX_PARTS) if (!files.some(f => f[0] === k)) files.push([k, b64u8(DOCX_PARTS[k])]);
   return zip(files);
 }
+function saveBlob(blob, name){
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
 $('docx').addEventListener('click', () => {
   const blob = buildDocx(); if (!blob) return;
   const id = (pv('p-id') || 'patient').replace(/[^A-Za-z0-9_-]+/g, '_');
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `Radiobiological_Report_${id}.docx`;
-  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  saveBlob(blob, `Radiobiological_Report_${id}.docx`);
   $('printmsg').textContent = window.self !== window.top ? 'If nothing downloaded, open the HTML file in a browser and try again.' : '';
 });
 $('print').addEventListener('click', () => {
@@ -676,11 +741,128 @@ document.addEventListener('change', e => { if (e.target.id === 'p-appr') { try {
   $('dc-q').addEventListener('input', dcRender);
   dcRender();
 }
+// ---------- Patient database (IndexedDB, AES-GCM encrypted) ----------
+{
+  const META = 'radiobio.db.meta.v1', TE = new TextEncoder(), TD = new TextDecoder();
+  const b64 = u => btoa(String.fromCharCode(...new Uint8Array(u)));
+  const ub64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+  let key = null, pass = '', recs = [], meta = null;
+  try { meta = JSON.parse(localStorage.getItem(META) || 'null'); } catch {}
+  const dmsg = (t, c = '') => { $('dbmsg').className = 'msg ' + c; $('dbmsg').textContent = t; };
+  async function derive(p, salt){
+    const base = await crypto.subtle.importKey('raw', TE.encode(p), 'PBKDF2', false, ['deriveKey']);
+    return crypto.subtle.deriveKey({name: 'PBKDF2', salt, iterations: 200000, hash: 'SHA-256'}, base, {name: 'AES-GCM', length: 256}, false, ['encrypt', 'decrypt']);
+  }
+  async function enc(k, obj){ const iv = crypto.getRandomValues(new Uint8Array(12)); return {iv: b64(iv), ct: b64(await crypto.subtle.encrypt({name: 'AES-GCM', iv}, k, TE.encode(JSON.stringify(obj))))}; }
+  async function dec(k, e){ return JSON.parse(TD.decode(await crypto.subtle.decrypt({name: 'AES-GCM', iv: ub64(e.iv)}, k, ub64(e.ct)))); }
+  function idb(){
+    return new Promise((ok, no) => { const r = indexedDB.open('radiobio-db', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('records', {keyPath: 'id', autoIncrement: true});
+      r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+  }
+  async function tx(mode, fn){ const db = await idb(); return new Promise((ok, no) => { const t = db.transaction('records', mode), s = t.objectStore('records'); const out = fn(s); t.oncomplete = () => ok(out && out.result); t.onerror = () => no(t.error); }); }
+  const allRaw = () => tx('readonly', s => s.getAll());
+  function showState(){
+    $('dblocked').hidden = !!key; $('dbopen').hidden = !key;
+    $('db-pass2-wrap').hidden = !!meta; $('db-unlock').textContent = meta ? 'Unlock' : 'Create database';
+  }
+  async function load(){ recs = []; for (const r of await allRaw()) recs.push({id: r.id, d: await dec(key, r)}); recs.sort((a, b) => b.d.ts.localeCompare(a.d.ts)); render(); }
+  function render(){
+    const q = $('db-q').value.trim().toLowerCase();
+    const list = recs.filter(r => !q || [r.d.name, r.d.id, r.d.dx].join(' ').toLowerCase().includes(q));
+    $('dbtable').innerHTML = list.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Date</th><th>Patient</th><th>ID</th><th>Calculation</th><th>Result</th><th></th></tr></thead><tbody>` +
+      list.map(r => `<tr><td>${esc(r.d.ts.replace('T', ' ').slice(0, 16))}</td><td>${esc(r.d.name || '–')}</td><td>${esc(r.d.id)}</td><td>${esc(r.d.calc)}</td><td>${esc(r.d.result)}</td><td><button class="ghost" type="button" data-del="${r.id}">Delete</button></td></tr>`).join('') +
+      '</tbody></table></div>' : `<p class="empty">${recs.length ? 'No records match.' : 'No records yet. Use "Save to database" in the report section.'}</p>`;
+  }
+  $('db-unlock').addEventListener('click', async () => {
+    const p = $('db-pass').value;
+    if (p.length < 8) return dmsg('Use at least 8 characters.', 'err');
+    try {
+      if (!meta){
+        if (p !== $('db-pass2').value) return dmsg('The passphrases do not match.', 'err');
+        const salt = crypto.getRandomValues(new Uint8Array(16)), k = await derive(p, salt);
+        meta = {salt: b64(salt), check: await enc(k, 'ok')};
+        localStorage.setItem(META, JSON.stringify(meta)); key = k;
+      } else {
+        const k = await derive(p, ub64(meta.salt));
+        try { await dec(k, meta.check); } catch { return dmsg('Wrong passphrase.', 'err'); }
+        key = k;
+      }
+      pass = p; $('db-pass').value = ''; $('db-pass2').value = '';
+      showState(); await load(); dmsg('Database unlocked.');
+    } catch (e) { dmsg('This browser cannot open the database here (' + e.message + '). Open the HTML file in Chrome, Edge or Safari.', 'err'); }
+  });
+  $('db-lock').addEventListener('click', () => { key = null; pass = ''; recs = []; $('dbtable').innerHTML = ''; showState(); dmsg('Locked.'); });
+  $('db-q').addEventListener('input', render);
+  $('dbtable').addEventListener('click', async e => {
+    const b = e.target.closest('button[data-del]'); if (!b) return;
+    if (b.dataset.sure !== '1'){ b.dataset.sure = '1'; b.textContent = 'Confirm delete'; return; }
+    await tx('readwrite', s => s.delete(Number(b.dataset.del))); await load(); dmsg('Record deleted.');
+  });
+  // Save the open calculation
+  $('dbsave').addEventListener('click', async () => {
+    if (!key){ $('dbfold').open = true; $('dbfold').scrollIntoView({behavior: 'smooth'}); dmsg('Unlock or create the database first, then press Save again.', 'warn'); $('printmsg').textContent = 'Unlock the patient database below first.'; return; }
+    const m = model(), tab = tabs.find(b => b.getAttribute('aria-selected') === 'true').dataset.p.slice(2), R = REP[tab];
+    if (typeof m === 'string' || !R){ $('printmsg').textContent = 'Complete the open calculation first.'; return; }
+    if (!pv('p-id')){ $('printmsg').textContent = 'Enter the patient ID before saving.'; return; }
+    const d = new Date(), pad = x => String(x).padStart(2, '0');
+    const rec = {ts: `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`,
+      name: $('db-noname').checked ? '' : pv('p-name'), id: pv('p-id'), dx: pv('p-dx'), calc: m.h1, tissue: current || 'Manual entry',
+      ab: num('ab'), k: num('k'), tk: tab === 'gap' ? num('g-tk') : tab === 'bed' ? num('b-tk') : null, src: $('src').value.trim(),
+      inputs: R.inputs.map(([a, b]) => `${a}: ${b}`).join('; '), result: `${R.results[0][0]}: ${R.results[0][1]}`,
+      analysis: m.an.map(p => p.map(x => typeof x === 'string' ? x : x.b).join('')).join(' '), approver: pv('p-appr')};
+    const e = await enc(key, rec);
+    await tx('readwrite', s => s.add(e)); await load();
+    $('printmsg').textContent = `Saved to the patient database (${recs.length} record${recs.length === 1 ? '' : 's'}).`;
+  });
+  // Excel export (.xlsx built in the page, no library)
+  const COLS = [['Date', 'ts', 18], ['Patient name', 'name', 24], ['Patient ID', 'id', 14], ['Diagnosis', 'dx', 20], ['Calculation', 'calc', 34], ['Tissue', 'tissue', 20],
+    ['α/β (Gy)', 'ab', 9], ['k (Gy/day)', 'k', 10], ['Tk (days)', 'tk', 9], ['Parameter source', 'src', 40], ['Inputs', 'inputs', 50], ['Result', 'result', 32], ['Analysis', 'analysis', 80], ['Approved by', 'approver', 22]];
+  const col = i => String.fromCharCode(65 + i);
+  function xlsx(list){
+    const cell = (v, r, i, s = 0) => v == null || v === '' ? '' : typeof v === 'number' ? `<c r="${col(i)}${r}" s="${s}"><v>${v}</v></c>` : `<c r="${col(i)}${r}" s="${s}" t="inlineStr"><is><t xml:space="preserve">${X(v)}</t></is></c>`;
+    const rowsX = [`<row r="1">${COLS.map((c, i) => cell(c[0], 1, i, 1)).join('')}</row>`].concat(list.map((r, j) => `<row r="${j + 2}">${COLS.map((c, i) => cell(c[1] === 'ts' ? r.d.ts.replace('T', ' ') : r.d[c[1]], j + 2, i)).join('')}</row>`));
+    const NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main', RS = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships', PR = 'http://schemas.openxmlformats.org/package/2006/relationships';
+    const parts = {
+      '[Content_Types].xml': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`,
+      '_rels/.rels': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="${PR}"><Relationship Id="rId1" Type="${RS}/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
+      'xl/workbook.xml': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="${NS}" xmlns:r="${RS}"><sheets><sheet name="Calculations" sheetId="1" r:id="rId1"/></sheets></workbook>`,
+      'xl/_rels/workbook.xml.rels': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="${PR}"><Relationship Id="rId1" Type="${RS}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${RS}/styles" Target="styles.xml"/></Relationships>`,
+      'xl/styles.xml': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="${NS}"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFD84A"/></patternFill></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="2"><xf xfId="0"/><xf xfId="0" fontId="1" fillId="2" applyFont="1" applyFill="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`,
+      'xl/worksheets/sheet1.xml': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="${NS}"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${COLS.map((c, i) => `<col min="${i+1}" max="${i+1}" width="${c[2]}" customWidth="1"/>`).join('')}</cols><sheetData>${rowsX.join('')}</sheetData><autoFilter ref="A1:${col(COLS.length - 1)}${list.length + 1}"/></worksheet>`
+    };
+    return zip(Object.entries(parts).map(([n, s]) => [n, TE.encode(s)]), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  }
+  const today = () => { const d = new Date(); return `${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}`; };
+  $('db-xlsx').addEventListener('click', () => {
+    const q = $('db-q').value.trim().toLowerCase(), list = recs.filter(r => !q || [r.d.name, r.d.id, r.d.dx].join(' ').toLowerCase().includes(q));
+    if (!list.length) return dmsg('No records to export.', 'warn');
+    saveBlob(xlsx(list), `Radiobiology_Calculations_${today()}.xlsx`); dmsg(`Exported ${list.length} record${list.length === 1 ? '' : 's'}.`);
+  });
+  $('db-backup').addEventListener('click', async () => {
+    const raw = await allRaw();
+    saveBlob(new Blob([JSON.stringify({app: 'radiobiology-calculator', v: 1, meta, records: raw.map(r => ({iv: r.iv, ct: r.ct}))})], {type: 'application/json'}), `Radiobiology_DB_backup_${today()}.json`);
+    dmsg(`Backup of ${raw.length} encrypted record${raw.length === 1 ? '' : 's'} saved.`);
+  });
+  $('db-restore').addEventListener('change', async e => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    try {
+      const b = JSON.parse(await f.text()); if (b.app !== 'radiobiology-calculator') throw new Error('not a backup of this app');
+      const k = await derive(pass, ub64(b.meta.salt));
+      try { await dec(k, b.meta.check); } catch { return dmsg('This backup uses a different passphrase. Unlock with that passphrase on an empty database to restore it.', 'err'); }
+      const have = new Set(recs.map(r => r.d.ts + '|' + r.d.id + '|' + r.d.result)); let added = 0;
+      for (const r of b.records){ const d = await dec(k, r); if (have.has(d.ts + '|' + d.id + '|' + d.result)) continue; const e2 = await enc(key, d); await tx('readwrite', s => s.add(e2)); added++; }
+      await load(); dmsg(`Restored ${added} record${added === 1 ? '' : 's'} (${b.records.length - added} already present).`);
+    } catch (err) { dmsg('Could not restore: ' + err.message, 'err'); }
+  });
+  showState();
+}
 document.addEventListener('input', e => { const id = e.target.id;
-  if ((id === 'ab' || id === 'k') && $('tissue').value){ $('tissue').value = ''; current = ''; $('src').value = ''; } if (id.startsWith('p-')) report(); else if (!id.startsWith('n-') && !id.startsWith('dc-')) calc(); }, true);
+  if ((id === 'ab' || id === 'k') && $('tissue').value){ $('tissue').value = ''; current = ''; $('src').value = ''; } if (id.startsWith('p-')) report(); else if (!/^(n|dc|db)-/.test(id)) calc(); }, true);
 renderLib(); calc();
 }
 </script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+<script>if ('serviceWorker' in navigator && location.protocol === 'https:' && !location.hostname.endsWith('claude.ai') && !/claudeusercontent|claude\./.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
 </body>
 </html>

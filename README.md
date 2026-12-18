@@ -10,11 +10,15 @@ Single-file, offline web app for linear-quadratic radiobiology calculations in r
 - **BED and EQD2**, with an optional time factor (k, Tk).
 - **Tissue library**: Albireo Target values from the department spreadsheet (not independently verified) plus literature pairs (RCR 2019 head and neck; Partridge 2011 / Ramroth 2016 NSCLC). Users can add their own entries (stored in the browser only).
 - **Dose constraints**: Mobius3D "Dose Volume Histogram Limits" chart (conventional, 1, 3 and 5 fractions) with a verification flag per row.
-- **Report**: department layout, downloadable as Word (.docx) or printed to PDF. Patient details are never stored.
+- **Report**: department layout, downloadable as Word (.docx) or printed to PDF.
+- **Patient database** (optional): saves calculations on the device, encrypted with a passphrase (AES-GCM, PBKDF2). Export to Excel (.xlsx), encrypted backup and restore, option to store the ID without the name. Nothing is sent anywhere.
+- **Installable app (PWA)**: when served over HTTPS (for example GitHub Pages) it can be installed on Android, iOS and Windows and works offline.
 
 ## Usage
 
 Open `index.html` in a browser. No installation or internet connection is required.
+
+To install it as an app: enable GitHub Pages for this repository (Settings → Pages → Deploy from branch `main`), open the Pages address, then use "Install app" (Chrome/Edge) or "Add to Home Screen" (Safari on iPhone).
 Word download and printing work when the file is opened directly in a browser.
 
 ## Validation
@@ -23,7 +27,7 @@ Word download and printing work when the file is opened directly in a browser.
 
 ## Limitations
 
-- The interruption correction uses k·R and does not apply Tk or the extra time added by the extra fractions.
+- Interruption correction: without planned overall time and Tk it uses k·R (spreadsheet method). With both, only days beyond Tk count; the time added by the extra fractions (1.4 days each) is optional.
 - Albireo Target α/β and k values have not been checked against the Albireo library.
 - 33 dose constraint rows are not yet verified against their primary source (flagged "?").
 
