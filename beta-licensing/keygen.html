@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Beta licence key generator</title>
+<style>
+body{font:16px/1.5 system-ui,sans-serif;max-width:760px;margin:0 auto;padding:20px;color:#101418}
+h1{font-size:26px;margin:0 0 4px}h2{font-size:18px;margin:24px 0 6px}
+p{color:#4a5563}label{display:block;font-size:14px;color:#4a5563;margin-top:10px}
+input,textarea{width:100%;font:inherit;font-size:16px;padding:8px;border:1px solid #c9cfd6;border-radius:8px;box-sizing:border-box}
+textarea{font-family:ui-monospace,monospace;font-size:13px;min-height:90px}
+button{margin-top:12px;min-height:44px;padding:8px 16px;border-radius:8px;border:0;background:#101418;color:#fff;font-weight:600;cursor:pointer}
+.warn{background:#fff1c2;padding:10px 12px;border-radius:8px;color:#5a4200}
+</style></head>
+<body>
+<h1>Beta licence key generator</h1>
+<p>For the author only. Keep this page and the private key off shared drives.</p>
+
+<h2>1. Key pair (once)</h2>
+<p>Generate the pair once. Store the private key somewhere safe; paste the public key into the app when the beta is activated.</p>
+<button id="gen" type="button">Generate key pair</button>
+<label for="priv">Private key (keep secret)</label><textarea id="priv" placeholder="Paste your saved private key here on later uses"></textarea>
+<label for="pub">Public key (goes into the app)</label><textarea id="pub" readonly></textarea>
+<p class="warn">If the private key is lost, new keys cannot be issued for the same app build; you would need a new pair and a new build.</p>
+
+<h2>2. Issue a key for a tester</h2>
+<label for="name">Tester name</label><input id="name" type="text" placeholder="Dr. A. Colleague">
+<label for="exp">Expiry date</label><input id="exp" type="date">
+<button id="issue" type="button">Create licence key</button>
+<label for="out">Licence key (send this to the tester)</label><textarea id="out" readonly></textarea>
+<p id="msg"></p>
+
+<script src="license.js"></script>
+<script>
+{
+  const $ = id => document.getElementById(id);
+  $('gen').addEventListener('click', async () => {
+    const kp = await BetaLicense.generateKeyPair();
+    $('priv').value = JSON.stringify(kp.privateJwk); $('pub').value = JSON.stringify(kp.publicJwk);
+    $('msg').textContent = 'New key pair created. Save the private key now.';
+  });
+  $('priv').addEventListener('change', () => {
+    try { const j = JSON.parse($('priv').value); const {d, ...pub} = j; pub.key_ops = ['verify']; $('pub').value = JSON.stringify(pub); } catch { $('pub').value = ''; }
+  });
+  $('issue').addEventListener('click', async () => {
+    try { $('out').value = await BetaLicense.issue(JSON.parse($('priv').value), $('name').value.trim(), $('exp').value); $('msg').textContent = 'Key created.'; }
+    catch (e) { $('msg').textContent = 'Error: ' + e.message; }
+  });
+}
+</script>
+</body></html>
