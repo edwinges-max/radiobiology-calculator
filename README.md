@@ -8,7 +8,7 @@ Single-file, offline web app for linear-quadratic radiobiology calculations in r
 - **Treatment interruption correction**: extra fractions, n = k·R / [d·(1 + d/(α/β))].
 - **Dose per fraction change**: remaining fractions at the prescribed dose per fraction.
 - **BED and EQD2**, with an optional time factor (k, Tk).
-- **Tissue library**: Albireo Target values from the department spreadsheet (not independently verified) plus literature pairs (RCR 2019 head and neck; Partridge 2011 / Ramroth 2016 NSCLC). Users can add their own entries (stored in the browser only).
+- **Tissue library**: Albireo Target values from the department spreadsheet (not independently verified) plus literature pairs (RCR 2019 head and neck; Partridge 2011 / Ramroth 2016 NSCLC). Every value can be edited, including Tk and the built-in entries (an edited built-in replaces the original until restored). Bulk import and export as CSV (comma or semicolon, decimal point or comma); see `tests/tissues_es.csv` for an example. Personal entries are stored in the browser.
 - **Dose constraints**: Mobius3D "Dose Volume Histogram Limits" chart (conventional, 1, 3 and 5 fractions) with a verification flag per row.
 - **Report**: department layout, downloadable as Word (.docx) or printed to PDF.
 - **Patient database** (optional): saves calculations on the device, encrypted with a passphrase (AES-GCM, PBKDF2). Export to Excel (.xlsx), encrypted backup and restore, option to store the ID without the name. Nothing is sent anywhere.

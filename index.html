@@ -193,7 +193,13 @@ td button{min-height:36px;padding:4px 10px;font-size:14px}
   <div><label for="n-k">k (Gy/day)</label><input id="n-k" type="number" step="any" min="0"></div>
   <div><label for="n-tk">Tk (days)</label><input id="n-tk" type="number" step="any" min="0"></div>
   <div class="src" style="grid-column:1/-1"><label for="n-src">Reference</label><input id="n-src" type="text"></div>
-  <div class="actions"><button id="n-add" type="button">Add tissue</button></div>
+  <div class="actions"><button id="n-add" type="button">Add / update tissue</button></div>
+</div>
+<p style="margin-top:16px">Any value can be changed, including Tk and the built-in entries: press Edit, change the values and the reference, then "Add / update". An edited built-in entry replaces the original until you press "Restore original". Several at once: fill the CSV template in Excel (columns tissue, alpha_beta_gy, k_gy_per_day, tk_days, reference) and import it; rows with an existing name update that tissue.</p>
+<div class="dbrow">
+  <button id="lib-tpl" type="button" class="ghost">Download CSV template</button>
+  <label style="display:inline-flex;align-items:center;min-height:44px;padding:8px 16px;border:1px solid var(--ink);border-radius:8px;font-weight:600;cursor:pointer;color:var(--ink)">Import CSV<input id="lib-csv" type="file" accept=".csv,text/csv" hidden></label>
+  <button id="lib-exp" type="button" class="ghost">Export my tissues (CSV)</button>
 </div>
 <p id="libmsg" class="msg" aria-live="polite"></p>
 </details>
@@ -490,13 +496,19 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(lib)); retur
 let current = '';
 const opt = (t, v) => `<option value="${v}">${esc(t.name)}</option>`;
 const cell = x => x == null ? '–' : x;
+// A personal entry with the same name as a built-in one replaces it (shown as "edited").
+const mine = name => lib.findIndex(x => x.name.toLowerCase() === name.toLowerCase());
 function renderLib(){
-  const groups = ['Albireo Target','Literature'].map(g => `<optgroup label="${g}">` + BUILTIN.map((t,i) => t.grp === g ? opt(t,'b'+i) : '').join('') + '</optgroup>').join('');
-  $('tissue').innerHTML = '<option value="">Manual entry</option>' + groups + (lib.length ? '<optgroup label="My tissues">' + lib.map((t,i) => opt(t,'u'+i)).join('') + '</optgroup>' : '');
-  const row = (t, del) => `<tr><td>${esc(t.name)}</td><td>${cell(t.ab)}</td><td>${cell(t.k)}</td><td>${cell(t.tk)}</td><td>${esc(t.src)}</td><td>${del}</td></tr>`;
+  const groups = ['Albireo Target','Literature'].map(g => `<optgroup label="${g}">` + BUILTIN.map((t,i) => t.grp !== g ? '' : mine(t.name) >= 0 ? opt({name: t.name + ' (edited)'}, 'u' + mine(t.name)) : opt(t,'b'+i)).join('') + '</optgroup>').join('');
+  const own = lib.map((t,i) => [t,i]).filter(([t]) => !BUILTIN.some(b => b.name.toLowerCase() === t.name.toLowerCase()));
+  $('tissue').innerHTML = '<option value="">Manual entry</option>' + groups + (own.length ? '<optgroup label="My tissues">' + own.map(([t,i]) => opt(t,'u'+i)).join('') + '</optgroup>' : '');
+  const row = (t, tag, btn) => `<tr><td>${esc(t.name)}</td><td>${cell(t.ab)}</td><td>${cell(t.k)}</td><td>${cell(t.tk)}</td><td>${esc(t.src)}</td><td>${tag}${btn}</td></tr>`;
+  const ebtn = (attr, i) => ` <button class="ghost" ${attr}="${i}" type="button">Edit</button>`;
   $('libtable').innerHTML = `<div class="scroll"><table class="stack"><thead><tr><th>Tissue</th><th>α/β (Gy)</th><th>k (Gy/day)</th><th>Tk (days)</th><th>Reference</th><th></th></tr></thead><tbody>` +
-    BUILTIN.map(t => row(t, t.grp === 'Albireo Target' ? 'Albireo' : 'Literature')).join('') +
-    lib.map((t,i) => row(t, `<button class="ghost" data-del="${i}" type="button">Remove</button>`)).join('') + '</tbody></table></div>';
+    BUILTIN.map((t,i) => { const m = mine(t.name);
+      return m >= 0 ? row(lib[m], 'Edited (' + (t.grp === 'Albireo Target' ? 'Albireo' : 'Literature') + ')', ebtn('data-edit', m) + ` <button class="ghost" data-del="${m}" type="button">Restore original</button>`)
+                    : row(t, t.grp === 'Albireo Target' ? 'Albireo' : 'Literature', ebtn('data-bedit', i)); }).join('') +
+    own.map(([t,i]) => row(t, '', ebtn('data-edit', i) + ` <button class="ghost" data-del="${i}" type="button">Remove</button>`)).join('') + '</tbody></table></div>';
 }
 $('tissue').addEventListener('change', e => {
   const v = e.target.value, t = v[0] === 'b' ? BUILTIN[v.slice(1)] : v[0] === 'u' ? lib[v.slice(1)] : null;
@@ -512,16 +524,64 @@ $('tissue').addEventListener('change', e => {
 $('n-add').addEventListener('click', () => {
   const name = $('n-name').value.trim(), ab = num('n-ab'), src = $('n-src').value.trim();
   if (!name || !(ab > 0) || !src) { $('libmsg').className = 'msg err'; $('libmsg').textContent = 'Name, α/β and reference are required.'; return; }
-  lib.push({name, ab, k: num('n-k'), tk: num('n-tk'), src});
+  const was = upsert({name, ab, k: num('n-k'), tk: num('n-tk'), src});
   const ok = save(); renderLib();
   ['n-name','n-ab','n-k','n-tk','n-src'].forEach(i => $(i).value = '');
   $('libmsg').className = ok ? 'msg' : 'msg warn';
-  $('libmsg').textContent = ok ? `Added ${name}.` : 'Added for this session only; this browser does not allow saving.';
+  $('libmsg').textContent = ok ? `${was ? 'Updated' : 'Added'} ${name}.` : 'Saved for this session only; this browser does not allow saving.';
 });
 $('libtable').addEventListener('click', e => {
+  const ed = e.target.dataset.edit, be = e.target.dataset.bedit;
+  if (be != null || ed != null){ const t = be != null ? BUILTIN[be] : lib[ed]; $('n-name').value = t.name; $('n-ab').value = t.ab ?? ''; $('n-k').value = t.k ?? ''; $('n-tk').value = t.tk ?? ''; $('n-src').value = t.src; $('n-name').focus(); return; }
   const i = e.target.dataset.del; if (i == null) return;
   lib.splice(Number(i), 1); save(); renderLib();
 });
+// Insert or update a personal tissue by name (case-insensitive). Returns true when it updated one.
+function upsert(t){
+  const i = lib.findIndex(x => x.name.toLowerCase() === t.name.toLowerCase());
+  if (i >= 0){ lib[i] = t; return true; } lib.push(t); return false;
+}
+// CSV: comma or semicolon separated (Excel in Spanish uses ";" and decimal comma), quotes allowed.
+const CSV_HEAD = ['tissue', 'alpha_beta_gy', 'k_gy_per_day', 'tk_days', 'reference'];
+function parseCSV(text){
+  text = text.replace(/^\uFEFF/, '');
+  const first = text.split(/\r?\n/)[0], sep = (first.match(/;/g) || []).length > (first.match(/,/g) || []).length ? ';' : ',';
+  const rows = []; let row = [], cell = '', q = false;
+  for (let i = 0; i < text.length; i++){
+    const c = text[i];
+    if (q){ if (c === '"' && text[i+1] === '"'){ cell += '"'; i++; } else if (c === '"') q = false; else cell += c; }
+    else if (c === '"') q = true;
+    else if (c === sep){ row.push(cell); cell = ''; }
+    else if (c === '\n' || c === '\r'){ if (c === '\r' && text[i+1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; }
+    else cell += c;
+  }
+  if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+  return {rows: rows.filter(r => r.some(x => x.trim() !== '')), sep};
+}
+const csvNum = (s, sep) => { s = String(s ?? '').trim(); if (s === '') return null; if (sep === ';') s = s.replace(',', '.'); const v = Number(s); return Number.isFinite(v) ? v : NaN; };
+$('lib-csv').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  const {rows, sep} = parseCSV(await f.text()), errs = []; let added = 0, updated = 0;
+  if (!rows.length) return libMsg('The file is empty.', 'err');
+  const head = rows[0].map(x => x.trim().toLowerCase()), idx = CSV_HEAD.map(c => head.indexOf(c));
+  if (idx[0] < 0 || idx[1] < 0 || idx[4] < 0) return libMsg('Header must include tissue, alpha_beta_gy and reference (use the template).', 'err');
+  rows.slice(1).forEach((r, j) => {
+    const line = j + 2, name = (r[idx[0]] || '').trim(), ab = csvNum(r[idx[1]], sep), k = idx[2] >= 0 ? csvNum(r[idx[2]], sep) : null, tk = idx[3] >= 0 ? csvNum(r[idx[3]], sep) : null, src = (r[idx[4]] || '').trim();
+    if (!name) return errs.push(`line ${line}: no tissue name`);
+    if (!(ab > 0)) return errs.push(`line ${line} (${name}): α/β must be a number above 0`);
+    if (Number.isNaN(k) || (k != null && k < 0)) return errs.push(`line ${line} (${name}): k is not a valid number`);
+    if (Number.isNaN(tk) || (tk != null && tk < 0)) return errs.push(`line ${line} (${name}): Tk is not a valid number`);
+    if (!src) return errs.push(`line ${line} (${name}): reference is required`);
+    upsert({name, ab, k, tk, src}) ? updated++ : added++;
+  });
+  save(); renderLib();
+  libMsg(`Imported: ${added} added, ${updated} updated.` + (errs.length ? ` Skipped ${errs.length}: ${errs.join('; ')}.` : ''), errs.length ? 'warn' : '');
+});
+const csvCell = v => { const s = v == null ? '' : String(v); return /[",;\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+const csvBlob = list => new Blob(['\uFEFF' + [CSV_HEAD.join(',')].concat(list.map(t => [t.name, t.ab, t.k, t.tk, t.src].map(csvCell).join(','))).join('\r\n')], {type: 'text/csv'});
+$('lib-tpl').addEventListener('click', () => saveBlob(csvBlob([]), 'tissue_template.csv'));
+$('lib-exp').addEventListener('click', () => { if (!lib.length) return libMsg('You have no tissues of your own yet.', 'warn'); saveBlob(csvBlob(lib), 'my_tissues.csv'); });
+function libMsg(t, c = ''){ $('libmsg').className = 'msg ' + c; $('libmsg').textContent = t; }
 
 // ---------- Report (department layout) ----------
 // Patient fields are created after load, so they are never stored or restored.

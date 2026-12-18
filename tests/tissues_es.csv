@@ -1,0 +1,5 @@
+tissue;alpha_beta_gy;k_gy_per_day;tk_days;reference
+Lung;10;0,6;21;Partridge 2011 / Ramroth 2016
+Breast cancer (test);4;0,5;;Test ref
+Bad row;;0,5;;Ref
+Prostate (test);1,5;;;"Ref with ; semicolon"
