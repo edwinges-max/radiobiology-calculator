@@ -83,6 +83,8 @@ legend{font-weight:700;padding:0 6px}
   <button role="tab" id="t-gap" aria-selected="false" data-p="p-gap">Treatment interruption</button>
   <button role="tab" id="t-dpf" aria-selected="false" data-p="p-dpf">Dose per fraction change</button>
   <button role="tab" id="t-bed" aria-selected="false" data-p="p-bed">BED / EQD2</button>
+  <button role="tab" id="t-eqv" aria-selected="false" data-p="p-eqv">Equivalent schedule</button>
+  <button role="tab" id="t-sum" aria-selected="false" data-p="p-sum">Sum of courses</button>
 </nav>
 
 <section class="panel" id="p-first" role="tabpanel">
@@ -153,6 +155,44 @@ legend{font-weight:700;padding:0 6px}
   </div></fieldset>
 </div>
 <div class="result" id="r-bed" aria-live="polite" style="margin-top:16px"></div>
+</section>
+
+<section class="panel" id="p-eqv" role="tabpanel" hidden>
+<h2>Equivalent schedule</h2>
+<p class="lead">Number of fractions at a new dose per fraction that gives the same BED as a reference schedule.</p>
+<div class="cols">
+  <fieldset><legend>Reference</legend><div class="grid">
+    <div><label for="e-n">Fractions</label><input id="e-n" type="number" min="1" step="1" value="25"></div>
+    <div><label for="e-d">d (cGy)</label><input id="e-d" type="number" min="0" step="any" value="200"></div>
+  </div></fieldset>
+  <fieldset><legend>New schedule</legend><div class="grid">
+    <div><label for="e-dn">New d (cGy)</label><input id="e-dn" type="number" min="0" step="any" value="267"></div>
+  </div></fieldset>
+</div>
+<div class="result" id="r-eqv" aria-live="polite" style="margin-top:16px"></div>
+</section>
+
+<section class="panel" id="p-sum" role="tabpanel" hidden>
+<h2>Sum of courses</h2>
+<p class="lead">Cumulative EQD2 of up to three courses for one tissue or organ, for example re-irradiation or a two-phase treatment. Leave unused courses empty.</p>
+<div class="cols">
+  <fieldset><legend>Course 1</legend><div class="grid">
+    <div><label for="s1-n">Fractions</label><input id="s1-n" type="number" min="0" step="1" value="25"></div>
+    <div><label for="s1-d">d (cGy)</label><input id="s1-d" type="number" min="0" step="any" value="200"></div>
+  </div></fieldset>
+  <fieldset><legend>Course 2</legend><div class="grid">
+    <div><label for="s2-n">Fractions</label><input id="s2-n" type="number" min="0" step="1" value="5"></div>
+    <div><label for="s2-d">d (cGy)</label><input id="s2-d" type="number" min="0" step="any" value="400"></div>
+  </div></fieldset>
+  <fieldset><legend>Course 3</legend><div class="grid">
+    <div><label for="s3-n">Fractions</label><input id="s3-n" type="number" min="0" step="1"></div>
+    <div><label for="s3-d">d (cGy)</label><input id="s3-d" type="number" min="0" step="any"></div>
+  </div></fieldset>
+  <fieldset><legend>Limit (optional)</legend><div class="grid">
+    <div><label for="s-lim">EQD2 limit (Gy)</label><input id="s-lim" type="number" min="0" step="any" placeholder="none"></div>
+  </div></fieldset>
+</div>
+<div class="result" id="r-sum" aria-live="polite" style="margin-top:16px"></div>
 </section>
 </main>
 
@@ -261,6 +301,30 @@ td button{min-height:36px;padding:4px 10px;font-size:14px}
 <h2>Report</h2>
 <p>Same layout as the department compensation report. Patient details are never saved. Download the Word file to edit it later, or print and choose "Save as PDF".</p>
 <div id="pt" class="grid"></div>
+<div class="dbrow" style="margin-top:0">
+  <div style="max-width:220px"><label for="rs-style">Report style</label><select id="rs-style"><option value="default">Default (department)</option><option value="custom">Custom</option></select></div>
+  <button id="rs-open" type="button" class="ghost">Report settings</button>
+</div>
+<div id="rspanel" hidden style="border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:0 0 14px">
+  <p style="margin:0 0 8px;color:var(--mut);font-size:14px">Used when Report style is Custom. Saved on this device.</p>
+  <div class="grid">
+    <div><label for="rs-inst">Institution</label><input id="rs-inst" type="text"></div>
+    <div><label for="rs-dept">Department</label><input id="rs-dept" type="text"></div>
+    <div style="grid-column:1/-1"><label for="rs-addr">Address or contact line</label><input id="rs-addr" type="text"></div>
+    <div><label for="rs-color">Title colour</label><input id="rs-color" type="color" style="padding:2px;height:44px"></div>
+    <div><label>Logo (PNG or JPG)</label><div style="display:flex;gap:8px;align-items:center;min-height:44px;flex-wrap:wrap"><label class="ghost" style="display:inline-flex;align-items:center;min-height:44px;padding:8px 14px;border:1px solid var(--ink);border-radius:8px;font-weight:600;cursor:pointer;color:var(--ink);margin:0">Choose<input id="rs-logo" type="file" accept="image/png,image/jpeg" hidden></label><span id="rs-logoprev"></span></div></div>
+    <div><label for="rs-sig1">Signature 1</label><input id="rs-sig1" type="text"></div>
+    <div><label for="rs-sig2">Signature 2</label><input id="rs-sig2" type="text"></div>
+    <div><label for="rs-sig3">Signature 3 (approver name goes above)</label><input id="rs-sig3" type="text"></div>
+    <div style="grid-column:1/-1"><label for="rs-foot">Footer note</label><input id="rs-foot" type="text"></div>
+  </div>
+  <div class="dbrow">
+    <button id="rs-export" type="button" class="ghost">Export style</button>
+    <label class="ghost" style="display:inline-flex;align-items:center;min-height:44px;padding:8px 16px;border:1px solid var(--ink);border-radius:8px;font-weight:600;cursor:pointer;color:var(--ink)">Import style<input id="rs-import" type="file" accept=".json,application/json" hidden></label>
+    <button id="rs-reset" type="button" class="ghost">Reset custom style</button>
+  </div>
+  <p id="rsmsg" class="msg" aria-live="polite"></p>
+</div>
 <div class="btns"><button id="docx" type="button">Download Word (.docx)</button><button id="print" type="button" class="ghost">Print / save as PDF</button><button id="dbsave" type="button" class="ghost">Save to database</button></div>
 <p id="printmsg" class="msg warn" aria-live="polite"></p>
 <div class="pagewrap" id="pagewrap"><div class="page" id="page"></div></div>
@@ -296,6 +360,19 @@ td button{min-height:36px;padding:4px 10px;font-size:14px}
   <div id="dbtable"></div>
 </div>
 <p id="dbmsg" class="msg" aria-live="polite"></p>
+</details>
+<details class="fold" id="about"><summary>About <span>v1.8 · 18 Dec 2026</span></summary>
+<p><b style="color:var(--ink)">Radiobiology calculator</b>, version 1.8. Linear-quadratic corrections, dose constraints and reports for radiotherapy.</p>
+<p>Author: Edwin Ges Suárez, Medical Physicist. Source code and change history: <a href="https://github.com/edwinges-max/radiobiology-calculator">github.com/edwinges-max/radiobiology-calculator</a></p>
+<p>Results must be independently checked before clinical use. Parameters shown with their source; Albireo Target values have not been verified against the Albireo library.</p>
+<p style="margin-bottom:4px"><b style="color:var(--ink)">Changes</b></p>
+<ul style="margin:0 0 8px;padding-left:20px;color:var(--mut);font-size:14px;line-height:1.5">
+<li>1.8: α/β sensitivity line, equivalent schedule, sum of courses, custom report style, About.</li>
+<li>1.7: edit any tissue including Tk and built-in entries, CSV import and export.</li>
+<li>1.6: gap correction with Tk and extension, encrypted patient database with Excel export, installable app.</li>
+<li>1.5: dose constraints from the Mobius3D chart with verification flags.</li>
+<li>1.4: report in the department layout, Word and PDF.</li>
+</ul>
 </details>
 </div></section>
 
@@ -338,6 +415,8 @@ const LQ = {
     const bedP = LQ.bed(nP, dP, ab), bedA = LQ.bed(nA, dA, ab), rem = bedP - bedA, per = LQ.bedPerFx(dP, ab);
     return {bedP, bedA, rem, per, n: rem / per};
   },
+  equivalent({n, d, dn, ab}){ const b = LQ.bed(n, d, ab); return {bed: b, n: b / LQ.bedPerFx(dn, ab)}; },
+  sum(courses, ab){ const list = courses.map(([n, d]) => ({n, d, bed: LQ.bed(n, d, ab)})).map(c => ({...c, eqd2: LQ.eqd2(c.bed, ab)})); return {list, eqd2: list.reduce((s, c) => s + c.eqd2, 0), bed: list.reduce((s, c) => s + c.bed, 0)}; },
   bedTime({n, d, ab, T, Tk, k}){
     const raw = LQ.bed(n, d, ab);
     let loss = 0;
@@ -404,7 +483,7 @@ function first(){
       ['BED still needed', f(r.rem)+' Gy'],
       ['Total physical dose', f(num('f-na')*num('f-da') + r.m*dr, 0)+' cGy'],
       ['EQD2 prescribed', f(LQ.eqd2(r.bedP, ab))+' Gy']
-    ]) + warn + srcLine() +
+    ]) + sens(a => { const x = LQ.firstFractions({nP, dP: num('f-dp')/100, nA, dA: num('f-da')/100, m, ab: a}); return x.error ? NaN : x.d * 100; }, 'cGy', 1) + warn + srcLine() +
     formula('BED = n·d·(1 + d/(α/β)). New d solves m·d·(1 + d/(α/β)) = BED<sub>presc</sub> − BED<sub>deliv</sub>.');
 }
 
@@ -435,6 +514,7 @@ function gap(){
       ['BED per fraction', f(r.per, 3)+' Gy'],
       ['Extra physical dose', f(r.n*num('g-d'), 0)+' cGy']
     ]) +
+    sens(a => { const x = LQ.interruption({...A, ab: a}); return x.error ? NaN : x.n; }, 'fractions') +
     msg(note + (A.ext ? '' : ' The time taken by the extra fractions is not added unless the box is ticked.'), 'warn') +
     (half ? msg('Enter both planned overall time and Tk to use the time factor.', 'warn') : '') +
     srcLine() + formula(gapFormula(r, A.ext));
@@ -457,7 +537,7 @@ function dpf(){
       ['Delivered BED', f(r.bedA)+' Gy'],
       ['BED still needed', f(r.rem)+' Gy'],
       ['Total physical dose', f(nA*dA + r.n*dP, 0)+' cGy']
-    ]) + srcLine() +
+    ]) + sens(a => LQ.fractionChange({nP: num('c-np'), dP: dP/100, nA, dA: dA/100, ab: a}).n, 'fractions') + srcLine() +
     formula('n<sub>remaining</sub> = (BED<sub>presc</sub> − BED<sub>deliv</sub>) / [d<sub>presc</sub>·(1 + d<sub>presc</sub>/(α/β))]');
 }
 
@@ -477,11 +557,56 @@ function bed(){
       ['BED', f(r.bed)+' Gy'],
       ['Total physical dose', f(num('b-n')*num('b-d'), 0)+' cGy'],
       ...(useTime ? [['BED without time factor', f(r.raw)+' Gy'], ['Repopulation loss', f(r.loss)+' Gy']] : [])
-    ]) + srcLine() +
+    ]) + sens(a => LQ.bedTime({n: num('b-n'), d: num('b-d')/100, ab: a, T, Tk, k: useTime ? k : null}).eqd2, 'Gy EQD2') + srcLine() +
     formula('BED = n·d·(1 + d/(α/β)) − k·max(0, T − Tk). EQD2 = BED / (1 + 2/(α/β)).');
 }
 
-const calc = () => { first(); gap(); dpf(); bed(); report(); };
+// Sensitivity to α/β: the key result recomputed at α/β ±20 %.
+function sens(fn, unit, p = 2){
+  const ab = num('ab'); if (!(ab > 0)) return '';
+  const lo = fn(ab * 0.8), hi = fn(ab * 1.2);
+  if (![lo, hi].every(Number.isFinite)) return '';
+  const a = Math.min(lo, hi), b = Math.max(lo, hi);
+  return `<p class="msg" style="color:var(--mut)">Sensitivity, α/β ${f(ab*0.8,1)} to ${f(ab*1.2,1)} Gy (±20 %): ${f(a,p)} to ${f(b,p)} ${unit}</p>`;
+}
+
+function eqv(){
+  const out = $('r-eqv'), ab = needAB(); REP.eqv = null;
+  if (ab == null) return out.innerHTML = msg('Enter α/β.');
+  if (!pos('e-n','e-d','e-dn') || !(num('e-dn') > 0) || !(num('e-d') > 0)) return out.innerHTML = msg('Enter the reference schedule and the new dose per fraction.');
+  const n = num('e-n'), d = num('e-d'), dn = num('e-dn'), r = LQ.equivalent({n, d: d/100, dn: dn/100, ab});
+  REP.eqv = {title: 'Equivalent schedule', inputs: [['Reference', `${n} × ${d} cGy`], ['New d (cGy)', dn]],
+    results: [['Equivalent fractions', Math.round(r.n) + ' (exact ' + f(r.n) + ')'], ['BED', f(r.bed) + ' Gy'], ['EQD2', f(LQ.eqd2(r.bed, ab)) + ' Gy'], ['New total dose', f(r.n * dn, 0) + ' cGy']],
+    formula: 'n(new) = n·d·(1 + d/(α/β)) / [d(new)·(1 + d(new)/(α/β))]'};
+  out.innerHTML = key(`${Math.round(r.n)} fractions`, `at ${dn} cGy · exact ${f(r.n)}, rounded to the nearest whole fraction`) +
+    rows([['BED of both schedules', f(r.bed) + ' Gy'], ['EQD2', f(LQ.eqd2(r.bed, ab)) + ' Gy'], ['Reference total dose', f(n * d, 0) + ' cGy'], ['New total dose (exact n)', f(r.n * dn, 0) + ' cGy']]) +
+    sens(a => LQ.equivalent({n, d: d/100, dn: dn/100, ab: a}).n, 'fractions') +
+    msg('Overall time changes with the number of fractions; no time factor is applied.', 'warn') + srcLine() +
+    formula('n<sub>new</sub> = n·d·(1 + d/(α/β)) / [d<sub>new</sub>·(1 + d<sub>new</sub>/(α/β))]');
+}
+
+function sumCourses(){
+  const c = [1, 2, 3].map(i => [num(`s${i}-n`), num(`s${i}-d`)]).filter(([n, d]) => n > 0 && d > 0);
+  return c.map(([n, d]) => [n, d]);
+}
+function sum(){
+  const out = $('r-sum'), ab = needAB(); REP.sum = null;
+  if (ab == null) return out.innerHTML = msg('Enter α/β for the tissue or organ being summed.');
+  const cs = sumCourses();
+  if (!cs.length) return out.innerHTML = msg('Enter at least one course.');
+  const r = LQ.sum(cs.map(([n, d]) => [n, d/100]), ab), lim = num('s-lim');
+  const over = lim != null ? r.eqd2 > lim : null;
+  REP.sum = {title: 'Sum of courses', inputs: cs.map(([n, d], i) => [`Course ${i + 1}`, `${n} × ${d} cGy`]).concat(lim != null ? [['EQD2 limit (Gy)', lim]] : []),
+    results: [['Cumulative EQD2', f(r.eqd2) + ' Gy'], ...r.list.map((x, i) => [`Course ${i + 1} EQD2`, f(x.eqd2) + ' Gy']), ['Cumulative BED', f(r.bed) + ' Gy'], ...(lim != null ? [['Against limit', over ? 'Above limit' : 'Within limit']] : [])],
+    formula: 'EQD2 = n·d·(d + α/β) / (2 + α/β), summed over courses'};
+  out.innerHTML = key(`${f(r.eqd2)} Gy`, 'cumulative EQD2' + (lim != null ? (over ? ` · above the ${lim} Gy limit` : ` · within the ${lim} Gy limit`) : '')) +
+    rows(r.list.map((x, i) => [`Course ${i + 1}: ${x.n} × ${f(x.d * 100, 0)} cGy`, f(x.eqd2) + ' Gy EQD2']).concat([['Cumulative BED', f(r.bed) + ' Gy'], ['Total physical dose', f(r.list.reduce((s, x) => s + x.n * x.d, 0), 2) + ' Gy']])) +
+    sens(a => LQ.sum(cs.map(([n, d]) => [n, d/100]), a).eqd2, 'Gy') +
+    msg('Assumes full additivity: no repair between courses is taken into account.', 'warn') + srcLine() +
+    formula('EQD2 = n·d·(d + α/β) / (2 + α/β), summed over courses');
+}
+
+const calc = () => { first(); gap(); dpf(); bed(); eqv(); sum(); report(); };
 
 // Tabs
 const tabs = [...document.querySelectorAll('nav.tabs button')];
@@ -608,7 +733,9 @@ const INSTR = {
   gap: ['Select the tumor type from the drop-down list.', 'Enter the duration of the interruption in days and the dose per fraction.', 'The number of additional treatment sessions will be calculated.'],
   first: ['Select the tumor type from the drop-down list.', 'Enter the prescribed and the applied fractionation.', 'The new dose per fraction for the remaining sessions will be calculated.'],
   dpf: ['Select the tumor type from the drop-down list.', 'Enter the prescribed and the applied fractionation.', 'The number of remaining sessions will be calculated.'],
-  bed: ['Select the tumor type from the drop-down list.', 'Enter the number of fractions and the dose per fraction.', 'BED and EQD2 will be calculated.']
+  bed: ['Select the tumor type from the drop-down list.', 'Enter the number of fractions and the dose per fraction.', 'BED and EQD2 will be calculated.'],
+  eqv: ['Select the tumor type from the drop-down list.', 'Enter the reference schedule and the new dose per fraction.', 'The number of fractions with the same BED will be calculated.'],
+  sum: ['Select the tissue or organ from the drop-down list.', 'Enter the fractionation of each course.', 'The cumulative EQD2 will be calculated.']
 };
 
 // Build the report model for the open tab, or an error string.
@@ -655,6 +782,23 @@ function model(){
       an: [P1, n > 0 ? ['According to the radiobiological calculation made, the patient needs to receive ', B(n), n === 1 ? ' more fraction of ' : ' more fractions of ', B(g2(dp/100)), ' Gy to complete the treatment. Total dose will be ', B(g2(tot/100)), ' Gy.']
                      : ['According to the radiobiological calculation made, no further fractions are needed. Total dose will be ', B(g2(na*da/100)), ' Gy.']]};
   }
+  if (tab === 'eqv'){
+    const n = num('e-n'), d = num('e-d'), dn = num('e-dn');
+    if (!(n > 0) || !(d > 0) || !(dn > 0)) return 'Enter the reference schedule and the new dose per fraction.';
+    const r = LQ.equivalent({n, d: d/100, dn: dn/100, ab}), nn = Math.round(r.n);
+    return {h1: 'Equivalent fractionation schedule', cap: 'Figure 1: Equivalent schedule',
+      fig: {title: 'EQUIVALENT SCHEDULE', bullet: 'SAME BED WITH A NEW DOSE PER FRACTION', instr: INSTR.eqv, tumour, pairs: {inputs: [['n', n], ['d (cGy)', d], ['New d (cGy)', dn]], results: [['n new', nn]]}},
+      an: [['The reference schedule of ', B(n), ' fractions of ', B(g2(d/100)), ' Gy gives a BED of ', B(g2(r.bed)), ' Gy with α/β = ', B(ab), ' Gy.'],
+           ['According to the radiobiological calculation made, the same BED is obtained with ', B(nn), nn === 1 ? ' fraction of ' : ' fractions of ', B(g2(dn/100)), ' Gy. Total dose will be ', B(g2(nn*dn/100)), ' Gy.']]};
+  }
+  if (tab === 'sum'){
+    const cs = sumCourses(); if (!cs.length) return 'Enter at least one course.';
+    const r = LQ.sum(cs.map(([n, d]) => [n, d/100]), ab), lim = num('s-lim');
+    return {h1: 'Cumulative dose of several courses', cap: 'Figure 1: Cumulative EQD2',
+      fig: {title: 'SUM OF COURSES', bullet: 'CUMULATIVE EQD2 FOR ONE TISSUE OR ORGAN', instr: INSTR.sum, tumour, pairs: {inputs: cs.map(([n, d], i) => [`Course ${i + 1}`, `${n} × ${d} cGy`]), results: [['EQD2 (Gy)', g2(r.eqd2)]]}},
+      an: [[`The ${cs.length === 1 ? 'course' : cs.length + ' courses'} `, ...cs.flatMap(([n, d], i) => [i ? (i === cs.length - 1 ? ' and ' : ', ') : '', B(n), ' × ', B(g2(d/100)), ' Gy']), ' were evaluated with α/β = ', B(ab), ' Gy.'],
+           ['According to the radiobiological calculation made, the cumulative EQD2 is ', B(g2(r.eqd2)), ' Gy', ...(lim != null ? [r.eqd2 > lim ? ', above the limit of ' : ', within the limit of ', B(lim), ' Gy.'] : ['.'])]]};
+  }
   // BED / EQD2
   const n = num('b-n'), d = num('b-d'), T = num('b-t'), Tk = num('b-tk');
   if (n == null || d == null) return 'Enter fractions and dose per fraction.';
@@ -692,6 +836,7 @@ function report(){
   if (typeof m === 'string'){ page.innerHTML = `<div class="body"><p style="margin:40px">${esc(m)}</p></div>`; $('docx').disabled = true; fitPage(); return; }
   $('docx').disabled = false;
   const appr = pv('p-appr');
+  if (custom()){ page.innerHTML = customHTML(m); fitPage(); return; }
   page.innerHTML = `<img class="corner" src="data:image/png;base64,${DOCX_PARTS['word/media/image1.png']}" alt="">` +
     `<div class="rule"></div><div class="body">` +
     `<h1>Radiobiological Report</h1><div class="h1">${esc(m.h1)}</div>` +
@@ -771,6 +916,7 @@ function zip(files, type = 'application/vnd.openxmlformats-officedocument.wordpr
 const b64u8 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 function buildDocx(){
   const m = model(); if (typeof m === 'string') return null;
+  if (custom()) return customDocx(m);
   const files = [['[Content_Types].xml', b64u8(DOCX_PARTS['[Content_Types].xml'])], ['_rels/.rels', b64u8(DOCX_PARTS['_rels/.rels'])],
     ['word/document.xml', new TextEncoder().encode(docXML(m))]];
   for (const k in DOCX_PARTS) if (!files.some(f => f[0] === k)) files.push([k, b64u8(DOCX_PARTS[k])]);
@@ -818,6 +964,98 @@ document.addEventListener('change', e => { if (e.target.id === 'p-appr') { try {
   $('dc-q').addEventListener('input', dcRender);
   dcRender();
 }
+// ---------- Custom report style (saved on this device) ----------
+const RS_KEY = 'radiobio.reportstyle.v1';
+const RS_DEF = {style: 'default', inst: '', dept: '', addr: '', color: '#2363AF', sig1: 'Medical Physicist', sig2: 'Senior Medical Physicist', sig3: 'Radiation Oncologist', foot: 'Results must be independently checked before clinical use.', logo: null};
+let RS = {...RS_DEF};
+try { RS = {...RS_DEF, ...JSON.parse(localStorage.getItem(RS_KEY) || '{}')}; } catch {}
+const RS_F = ['inst', 'dept', 'addr', 'color', 'sig1', 'sig2', 'sig3', 'foot'];
+const rsSave = () => { try { localStorage.setItem(RS_KEY, JSON.stringify(RS)); } catch {} };
+const custom = () => RS.style === 'custom';
+function rsLoad(){
+  $('rs-style').value = RS.style; RS_F.forEach(k => $('rs-' + k).value = RS[k] ?? '');
+  $('rs-logoprev').innerHTML = RS.logo ? `<img src="${RS.logo.data}" alt="Logo" style="max-height:48px;max-width:200px;vertical-align:middle"> <button type="button" class="ghost" id="rs-logodel">Remove logo</button>` : '<span style="color:var(--mut);font-size:14px">No logo</span>';
+}
+$('rs-style').addEventListener('change', e => { RS.style = e.target.value; rsSave(); report(); });
+$('rs-open').addEventListener('click', () => { const p = $('rspanel'); p.hidden = !p.hidden; $('rs-open').textContent = p.hidden ? 'Report settings' : 'Close settings'; });
+RS_F.forEach(k => $('rs-' + k).addEventListener('input', e => { RS[k] = e.target.value; rsSave(); if (custom()) report(); }));
+$('rs-logoprev').addEventListener('click', e => { if (e.target.id === 'rs-logodel'){ RS.logo = null; rsSave(); rsLoad(); report(); } });
+// Logo: resized to at most 600 px wide and stored as PNG, so the saved style stays small.
+$('rs-logo').addEventListener('change', e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  const img = new Image();
+  img.onload = () => {
+    const s = Math.min(1, 600 / img.naturalWidth), c = document.createElement('canvas');
+    c.width = Math.round(img.naturalWidth * s); c.height = Math.round(img.naturalHeight * s);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    RS.logo = {data: c.toDataURL('image/png'), w: c.width, h: c.height}; rsSave(); rsLoad(); report();
+    URL.revokeObjectURL(img.src);
+  };
+  img.onerror = () => { $('rsmsg').textContent = 'That file could not be read as an image. Use PNG or JPG.'; };
+  img.src = URL.createObjectURL(f);
+});
+$('rs-export').addEventListener('click', () => saveBlob(new Blob([JSON.stringify({app: 'radiobiology-calculator', type: 'report-style', v: 1, ...RS, style: 'custom'})], {type: 'application/json'}), 'report_style.json'));
+$('rs-import').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try { const j = JSON.parse(await f.text()); if (j.type !== 'report-style') throw 0;
+    RS_F.concat('logo').forEach(k => { if (k in j) RS[k] = j[k]; }); RS.style = 'custom'; rsSave(); rsLoad(); report(); $('rsmsg').textContent = 'Style imported.';
+  } catch { $('rsmsg').textContent = 'This is not a report style file.'; }
+});
+$('rs-reset').addEventListener('click', () => { const s = RS.style; RS = {...RS_DEF, style: s}; rsSave(); rsLoad(); report(); $('rsmsg').textContent = 'Custom style reset.'; });
+const sigs = () => [RS.sig1, RS.sig2, RS.sig3].map(s => (s || '').trim()).filter(Boolean);
+
+// HTML page for the custom style
+function customHTML(m){
+  const c = esc(RS.color || '#2363AF'), appr = pv('p-appr'), S = sigs();
+  const head = (RS.logo ? `<img src="${RS.logo.data}" alt="" style="max-height:72px;max-width:220px">` : '') +
+    `<div style="text-align:${RS.logo ? 'right' : 'left'}"><div style="font-weight:700;font-size:17px">${esc(RS.inst)}</div><div style="font-size:14px">${esc(RS.dept)}</div><div style="font-size:12px;color:#4a5563">${esc(RS.addr)}</div></div>`;
+  return `<div class="body" style="top:48px">` +
+    `<div style="display:flex;justify-content:space-between;align-items:center;gap:16px;border-bottom:2px solid ${c};padding-bottom:10px">${head}</div>` +
+    `<h1 style="color:${c};margin:18px 0 0">Radiobiological Report</h1><div class="h1" style="color:${c};margin-left:0">${esc(m.h1)}</div>` +
+    `<div class="h2" style="margin-left:0;max-width:none">Patient name: ${esc(pv('p-name'))} &nbsp; ID: ${esc(pv('p-id'))}</div><div class="h2" style="margin-left:0;max-width:none">Diagnosis: ${esc(pv('p-dx'))}</div>` +
+    figHTML(m.fig) + `<div class="cap">${esc(m.cap)}</div><div class="an" style="color:${c};margin-left:0">Analysis</div>` +
+    m.an.map(p => `<p class="txt" style="margin-left:0">${p.map(x => typeof x === 'string' ? esc(x) : `<b>${esc(x.b)}</b>`).join('')}</p>`).join('') +
+    `<div style="display:grid;grid-template-columns:repeat(${Math.max(1, S.length)},1fr);gap:24px;margin-top:44px;font-size:12px">` +
+    S.map((s, i) => `<div style="border-top:1px solid #000;padding-top:4px;text-align:center">${i === S.length - 1 && appr ? esc(appr) + '<br>' : ''}${esc(s)}</div>`).join('') + '</div>' +
+    `</div><div style="position:absolute;left:114px;right:87px;bottom:28px;font-size:11px;color:#4a5563;border-top:1px solid #c9cfd6;padding-top:6px;display:flex;justify-content:space-between"><span>${esc(RS.foot)}</span><span>1</span></div>`;
+}
+
+// Word file for the custom style, built from scratch (no department template)
+function customDocx(m){
+  const col = (RS.color || '#2363AF').replace('#', '').toUpperCase(), S = sigs(), appr = pv('p-appr');
+  const NSW = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main', NSR = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  let logoRun = '', logoBytes = null;
+  if (RS.logo){
+    const hE = 731520, wE = Math.round(hE * RS.logo.w / RS.logo.h);
+    logoBytes = Uint8Array.from(atob(RS.logo.data.split(',')[1]), c => c.charCodeAt(0));
+    logoRun = `<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${wE}" cy="${hE}"/><wp:docPr id="1" name="Logo"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="0" name="logo.png"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rIdLogo"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${wE}" cy="${hE}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;
+  }
+  const hdrText = wp(wr(RS.inst, {b: 1, sz: 30}), {jc: RS.logo ? 'right' : 'left'}) + wp(wr(RS.dept, {sz: 22}), {jc: RS.logo ? 'right' : 'left'}) + wp(wr(RS.addr, {sz: 18, color: '4A5563'}), {jc: RS.logo ? 'right' : 'left'});
+  const header = RS.logo ? wtbl([3600, 5760], [wtc(3600, wp(logoRun), {nb: 1}) + wtc(5760, hdrText, {nb: 1})], {jc: 'left', padx: 0}) : hdrText;
+  const rule = `<w:p><w:pPr><w:pBdr><w:bottom w:val="single" w:sz="12" w:space="1" w:color="${col}"/></w:pBdr><w:spacing w:before="0" w:after="200"/></w:pPr></w:p>`;
+  const an = m.an.map(p => wp(p.map(x => typeof x === 'string' ? wr(x) : wr(x.b, {b: 1, u: 1, sz: 24})).join(''), {before: 120, line: 276, jc: 'both'})).join('');
+  const cw = Math.floor(9360 / Math.max(1, S.length));
+  const sigT = S.length ? wtbl(Array(S.length).fill(cw), [S.map((s, i) => wtc(cw, wp(wr(' ')) + wp(wr(' ')) + `<w:p><w:pPr><w:pBdr><w:top w:val="single" w:sz="6" w:space="1" w:color="000000"/></w:pBdr><w:jc w:val="center"/></w:pPr>${i === S.length - 1 && appr ? wr(appr, {sz: 18}) + '<w:r><w:br/></w:r>' : ''}${wr(s, {sz: 18})}</w:p>`, {nb: 1})).join('')], {padx: 200}) : '';
+  const body = header + rule +
+    wp(wr('Radiobiological Report', {b: 1, sz: 44, color: col}), {after: 60}) + wp(wr(m.h1, {b: 1, sz: 30, color: col}), {after: 160}) +
+    wp(wr('Patient name: ', {b: 1}) + wr(pv('p-name')) + wr('    ID: ', {b: 1}) + wr(pv('p-id')), {after: 40}) + wp(wr('Diagnosis: ', {b: 1}) + wr(pv('p-dx')), {after: 120}) +
+    figXML(m.fig) + wp(wr(m.cap, {b: 1}), {jc: 'center', after: 200}) +
+    wp(wr('Analysis', {b: 1, sz: 30, color: col}), {before: 120}) + an + wp('', {after: 400}) + sigT +
+    `<w:p><w:pPr><w:pBdr><w:top w:val="single" w:sz="4" w:space="1" w:color="C9CFD6"/></w:pBdr><w:spacing w:before="480"/></w:pPr>${wr(RS.foot, {sz: 16, color: '4A5563'})}</w:p>`;
+  const doc = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="${NSW}" xmlns:r="${NSR}" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><w:body>${body}<w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1080" w:right="1440" w:bottom="1080" w:left="1440" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>`;
+  const TE = new TextEncoder(), PR = 'http://schemas.openxmlformats.org/package/2006/relationships';
+  const files = [
+    ['[Content_Types].xml', TE.encode(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>`)],
+    ['_rels/.rels', TE.encode(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="${PR}"><Relationship Id="rId1" Type="${NSR}/officeDocument" Target="word/document.xml"/></Relationships>`)],
+    ['word/_rels/document.xml.rels', TE.encode(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="${PR}"><Relationship Id="rId1" Type="${NSR}/styles" Target="styles.xml"/>${logoBytes ? `<Relationship Id="rIdLogo" Type="${NSR}/image" Target="media/logo.png"/>` : ''}</Relationships>`)],
+    ['word/styles.xml', TE.encode(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="${NSW}"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Calibri"/><w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style></w:styles>`)],
+    ['word/document.xml', TE.encode(doc)]
+  ];
+  if (logoBytes) files.push(['word/media/logo.png', logoBytes]);
+  return zip(files);
+}
+
+rsLoad();
 // ---------- Patient database (IndexedDB, AES-GCM encrypted) ----------
 {
   const META = 'radiobio.db.meta.v1', TE = new TextEncoder(), TD = new TextDecoder();
@@ -935,7 +1173,7 @@ document.addEventListener('change', e => { if (e.target.id === 'p-appr') { try {
   showState();
 }
 document.addEventListener('input', e => { const id = e.target.id;
-  if ((id === 'ab' || id === 'k') && $('tissue').value){ $('tissue').value = ''; current = ''; $('src').value = ''; } if (id.startsWith('p-')) report(); else if (!/^(n|dc|db)-/.test(id)) calc(); }, true);
+  if ((id === 'ab' || id === 'k') && $('tissue').value){ $('tissue').value = ''; current = ''; $('src').value = ''; } if (id.startsWith('p-')) report(); else if (!/^(n|dc|db|rs)-/.test(id)) calc(); }, true);
 renderLib(); calc();
 }
 </script>

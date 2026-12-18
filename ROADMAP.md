@@ -6,6 +6,9 @@
 
 ## Ideas discussed
 
+- Custom report from the user's own Word template with placeholders (deferred: fragile across templates).
+- Minimalist redesign: one calculation per screen, parameters in one line, advanced options folded, report in a panel.
+
 - Tissue library: shared library files for the department (one CSV kept in a shared folder or in this repository that every installation can import), version and date per entry, and a change log of edited values.
 
 - Claude skill that generates the report from data given in chat, reusing the same calculation core and Word template.
