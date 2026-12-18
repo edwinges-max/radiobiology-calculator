@@ -548,7 +548,6 @@ $('libtable').addEventListener('click', e => {
   const ed = e.target.dataset.edit, be = e.target.dataset.bedit;
   if (be != null || ed != null){ const t = be != null ? BUILTIN[be] : lib[ed]; editMode(t.name); $('n-name').value = t.name; $('n-ab').value = t.ab ?? ''; $('n-k').value = t.k ?? ''; $('n-tk').value = t.tk ?? ''; $('n-src').value = t.src; $('n-name').focus(); return; }
   const i = e.target.dataset.del; if (i == null) return;
-  if (e.target.dataset.sure !== '1'){ e.target.dataset.sure = '1'; e.target.textContent = 'Confirm'; return; }
   const n = lib[Number(i)].name; lib.splice(Number(i), 1); save(); renderLib(); libMsg(`${n}: ${BUILTIN.some(b => b.name.toLowerCase() === n.toLowerCase()) ? 'original values restored' : 'removed'}.`);
 });
 // Insert or update a personal tissue by name (case-insensitive). Returns true when it updated one.

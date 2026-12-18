@@ -23,6 +23,9 @@ Word download and printing work when the file is opened directly in a browser.
 
 ## Validation
 
+`tests/qa_full.py` runs the full end-to-end check (74 checks: tissue library, all calculators against hand calculations, report and Word files, encrypted database and Excel export, dose constraints, persistence, phone layout). Run it after every change: `python3 tests/qa_full.py`.
+
+
 `tests/qa_run.py` (Playwright) compares the app against independent hand calculations, published worked examples (RCR 2019, Appendix B) and the original spreadsheet, and checks the generated Word files.
 
 ## Limitations
