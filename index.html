@@ -630,10 +630,13 @@ function report(){
   fitPage();
 }
 function fitPage(){
-  const w = $('pagewrap').clientWidth, s = Math.min(1, w / 816), p = $('page');
-  p.style.transform = `scale(${s})`; $('pagewrap').style.height = (1056 * s + 2) + 'px';
+  const w = $('pagewrap').clientWidth, s = Math.min(1, w / 816), p = $('page'), hh = (1056 * s + 2) + 'px';
+  p.style.transform = `scale(${s})`; if ($('pagewrap').style.height !== hh) $('pagewrap').style.height = hh;
 }
-const pageObs = new ResizeObserver(fitPage); pageObs.observe($('pagewrap'));
+// Refit only when the width changes, on the next frame, so setting the height cannot retrigger the observer.
+let pageW = 0;
+const pageObs = new ResizeObserver(() => { const w = $('pagewrap').clientWidth; if (w === pageW) return; pageW = w; requestAnimationFrame(fitPage); });
+pageObs.observe($('pagewrap'));
 
 // ----- Word file: fills the department template and zips it -----
 const X = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
