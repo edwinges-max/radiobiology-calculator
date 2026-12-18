@@ -78,6 +78,7 @@ legend{font-weight:700;padding:0 6px}
 .formula{font-size:14px;color:var(--mut);margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
 </style>
 <main class="wrap">
+<details class="fold" id="calcfold" open><summary>Calculations <span>corrections, BED/EQD2, schedules</span></summary>
 <nav class="tabs" role="tablist" aria-label="Calculations">
   <button role="tab" id="t-first" aria-selected="true" data-p="p-first">First fractions</button>
   <button role="tab" id="t-gap" aria-selected="false" data-p="p-gap">Treatment interruption</button>
@@ -194,6 +195,7 @@ legend{font-weight:700;padding:0 6px}
 </div>
 <div class="result" id="r-sum" aria-live="polite" style="margin-top:16px"></div>
 </section>
+</details>
 </main>
 
 <style>
@@ -201,7 +203,7 @@ legend{font-weight:700;padding:0 6px}
 .lib h2{font-size:20px}
 details.fold>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:10px;min-height:44px;font-weight:700;font-size:18px;padding:6px 0}
 details.fold>summary::-webkit-details-marker{display:none}
-details.fold>summary::before{content:"▸";font-size:14px;color:var(--mut);transition:transform .15s}
+details.fold>summary::before{content:"▸";font-size:16px;color:#1e9e4a;transition:transform .15s}
 details.fold[open]>summary::before{transform:rotate(90deg)}
 details.fold>summary span{font-weight:400;font-size:14px;color:var(--mut)}
 .dcbar{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 10px}
@@ -291,14 +293,14 @@ td button{min-height:36px;padding:4px 10px;font-size:14px}
 .page .sig .t{text-align:center;width:200px;margin-top:4px}
 @media print{
   @page{size:letter;margin:0}
-  body>*:not(.rep),.rep h2,.rep>.wrap>*:not(.pagewrap){display:none!important}
+  body>*:not(.rep),.rep summary,#repfold>*:not(.pagewrap){display:none!important}
   .rep{padding:0;border:0}.rep>.wrap{padding:0;max-width:none}
   .pagewrap{border:0;overflow:visible;margin:0;background:none;height:auto!important;border-radius:0}
   #page{transform:none!important;width:8.5in;height:11in;page-break-after:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
 </style>
 <section class="rep"><div class="wrap">
-<h2>Report</h2>
+<details class="fold" id="repfold"><summary>Report <span>Word, PDF, save to database</span></summary>
 <p>Same layout as the department compensation report. Patient details are never saved. Download the Word file to edit it later, or print and choose "Save as PDF".</p>
 <div id="pt" class="grid"></div>
 <div class="dbrow" style="margin-top:0">
@@ -328,6 +330,7 @@ td button{min-height:36px;padding:4px 10px;font-size:14px}
 <div class="btns"><button id="docx" type="button">Download Word (.docx)</button><button id="print" type="button" class="ghost">Print / save as PDF</button><button id="dbsave" type="button" class="ghost">Save to database</button></div>
 <p id="printmsg" class="msg warn" aria-live="polite"></p>
 <div class="pagewrap" id="pagewrap"><div class="page" id="page"></div></div>
+</details>
 </div></section>
 <style>
 .dbs{border-top:1px solid var(--line);padding:8px 0 48px}
@@ -363,16 +366,9 @@ td button{min-height:36px;padding:4px 10px;font-size:14px}
 </details>
 <details class="fold" id="about"><summary>About <span>v1.8 · 18 Dec 2026</span></summary>
 <p><b style="color:var(--ink)">Radiobiology calculator</b>, version 1.8. Linear-quadratic corrections, dose constraints and reports for radiotherapy.</p>
-<p>Author: Edwin Ges Suárez, Medical Physicist. Source code and change history: <a href="https://github.com/edwinges-max/radiobiology-calculator">github.com/edwinges-max/radiobiology-calculator</a></p>
+<p>Author: Edwin Ges Suárez, Medical Physicist.</p>
 <p>Results must be independently checked before clinical use. Parameters shown with their source; Albireo Target values have not been verified against the Albireo library.</p>
-<p style="margin-bottom:4px"><b style="color:var(--ink)">Changes</b></p>
-<ul style="margin:0 0 8px;padding-left:20px;color:var(--mut);font-size:14px;line-height:1.5">
-<li>1.8: α/β sensitivity line, equivalent schedule, sum of courses, custom report style, About.</li>
-<li>1.7: edit any tissue including Tk and built-in entries, CSV import and export.</li>
-<li>1.6: gap correction with Tk and extension, encrypted patient database with Excel export, installable app.</li>
-<li>1.5: dose constraints from the Mobius3D chart with verification flags.</li>
-<li>1.4: report in the department layout, Word and PDF.</li>
-</ul>
+
 </details>
 </div></section>
 
@@ -546,8 +542,8 @@ function bed(){
   if (ab == null) return out.innerHTML = msg('Enter α/β.');
   if (!pos('b-n','b-d')) return out.innerHTML = msg('Enter fractions and dose per fraction.');
   const T = num('b-t'), Tk = num('b-tk'), k = num('k');
-  const useTime = T != null || Tk != null;
-  if (useTime && (T == null || Tk == null || !(k > 0))) return out.innerHTML = msg('Time factor needs T, Tk and k. Clear T and Tk to ignore it.');
+  const useTime = T != null;
+  if (useTime && (Tk == null || !(k > 0))) return out.innerHTML = msg('Time factor needs T, Tk and k. Clear T to ignore it.');
   const r = LQ.bedTime({n: num('b-n'), d: num('b-d')/100, ab, T, Tk, k: useTime ? k : null});
   REP.bed = {title:'BED and EQD2', inputs:[['Schedule', `${num('b-n')} × ${num('b-d')} cGy`], ...(useTime ? [['T (days)', T],['Tk (days)', Tk]] : [])],
     results:[['BED', f(r.bed)+' Gy'],['EQD2', f(r.eqd2)+' Gy'],['Total physical dose', f(num('b-n')*num('b-d'),0)+' cGy'], ...(useTime ? [['Repopulation loss', f(r.loss)+' Gy']] : [])],
@@ -754,7 +750,8 @@ function model(){
       fig: {title: 'TREATMENT INTERRUPTION CORRECTION', bullet: 'THE NUMBER OF SESSIONS IS INCREASED, EQUAL DOSE PER FRACTION', instr: INSTR.gap, tumour,
         pairs: {inputs: [['R (days)', R], ['d (cGy)', d], ...(gr.timed ? [['Tp (days)', num('g-tp')], ['Tk (days)', num('g-tk')]] : [])], results: [['n', n]]}},
       an: [
-        ['Patient received ', B(g2(na*dG)), ' Gy in ', B(na), ' fractions but due to an interruption of the treatment the patient lost ', B(R), ' days in the scheduled scheme, therefore it will be necessary to add more fractions.'],
+        n > 0 ? ['Patient received ', B(g2(na*dG)), ' Gy in ', B(na), ' fractions but due to an interruption of the treatment the patient lost ', B(R), ' days in the scheduled scheme, therefore it will be necessary to add more fractions.']
+              : ['Patient received ', B(g2(na*dG)), ' Gy in ', B(na), ' fractions and the treatment was interrupted for ', B(R), ' days in the scheduled scheme.'],
         n > 0 ? ['According to the radiobiological calculation made, the patient needs to receive ', B(n), n === 1 ? ' fraction of ' : ' fractions of ', B(g2(dG)), ' Gy to complete the treatment. Total dose will be ', B(g2((np + n)*dG)), ' Gy.']
               : ['According to the radiobiological calculation made, no additional fractions are needed. Total dose will be ', B(g2(np*dG)), ' Gy.']
       ]};
@@ -854,6 +851,8 @@ function fitPage(){
 }
 // Refit only when the width changes, on the next frame, so setting the height cannot retrigger the observer.
 let pageW = 0;
+addEventListener('beforeprint', () => { $('repfold').open = true; });
+$('repfold').addEventListener('toggle', () => { pageW = 0; requestAnimationFrame(fitPage); });
 const pageObs = new ResizeObserver(() => { const w = $('pagewrap').clientWidth; if (w === pageW) return; pageW = w; requestAnimationFrame(fitPage); });
 pageObs.observe($('pagewrap'));
 
@@ -934,6 +933,7 @@ $('docx').addEventListener('click', () => {
 });
 $('print').addEventListener('click', () => {
   $('printmsg').textContent = '';
+  $('repfold').open = true; fitPage();
   let ok = true; try { window.print(); } catch { ok = false; }
   if (!ok || window.self !== window.top) $('printmsg').textContent = 'If no print dialog opened, open the HTML file in a browser and print from there.';
 });
@@ -1127,7 +1127,7 @@ rsLoad();
       inputs: R.inputs.map(([a, b]) => `${a}: ${b}`).join('; '), result: `${R.results[0][0]}: ${R.results[0][1]}`,
       analysis: m.an.map(p => p.map(x => typeof x === 'string' ? x : x.b).join('')).join(' '), approver: pv('p-appr')};
     const e = await enc(key, rec);
-    await tx('readwrite', s => s.add(e)); await load();
+    const id = await tx('readwrite', s => s.add(e)); recs.unshift({id, d: rec}); render();
     $('printmsg').textContent = `Saved to the patient database (${recs.length} record${recs.length === 1 ? '' : 's'}).`;
   });
   // Excel export (.xlsx built in the page, no library)

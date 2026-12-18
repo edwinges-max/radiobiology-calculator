@@ -57,6 +57,7 @@ with sync_playwright() as p:
     pg.on('console', lambda m: m.type == 'error' and 'fonts' not in m.text and 'ERR_FAILED' not in m.text and errors.append(m.text))
     pg.route('**/fonts.*/**', lambda r: r.abort())
     pg.goto(APP)
+    pg.evaluate("document.querySelectorAll('details').forEach(d => d.open = true)")
     opts = lambda: pg.eval_on_selector_all('#tissue option', 'x => x.map(e => e.textContent)')
     def download(sel, name):
         with pg.expect_download() as d:
@@ -64,7 +65,7 @@ with sync_playwright() as p:
         path = os.path.join(OUT, name); d.value.save_as(path); return path
 
     # ===== 1. Tissue library =====
-    pg.click('details.fold summary')
+    pg.evaluate("document.querySelectorAll('details').forEach(d => d.open = true)")
     check('library: 18 Albireo + 2 literature entries', len([o for o in opts() if o != 'Manual entry']) == 20, len(opts()))
     pg.select_option('#tissue', label='Lung')
     check('select built-in fills α/β, k, source', pg.input_value('#ab') == '10' and pg.input_value('#k') == '0.53' and 'Albireo' in pg.input_value('#src'))
@@ -170,8 +171,10 @@ with sync_playwright() as p:
     pg.fill('#b-t', ''); pg.fill('#b-tk', ''); pg.fill('#b-n', '5'); pg.fill('#b-d', '700'); pg.fill('#ab', '3')
     b = bed(5, 7, 3)
     check('BED/EQD2 5x7 Gy, a/b 3', f'{b / (1 + 2 / 3):.2f}' in pg.inner_text('#r-bed') and f'{b:.2f}' in pg.inner_text('#r-bed'))
-    pg.fill('#b-t', '30')
+    pg.fill('#b-t', '30'); pg.fill('#b-tk', '')
     check('BED/EQD2: incomplete time factor warns', 'needs T, Tk and k' in pg.inner_text('#r-bed'))
+    pg.fill('#b-t', ''); pg.fill('#b-tk', '28')
+    check('BED/EQD2: Tk alone (e.g. loaded from a tissue) is ignored, no error', 'EQD2' in pg.inner_text('#r-bed') and 'needs' not in pg.inner_text('#r-bed'))
     pg.fill('#b-t', '')
 
     # ===== 3. Report and Word =====
@@ -259,7 +262,7 @@ with sync_playwright() as p:
     check('lock hides the records', pg.is_hidden('#dbopen'))
 
     # ===== 5. Dose constraints =====
-    pg.click('#dcfold summary')
+    pg.evaluate("document.querySelectorAll('details').forEach(d => d.open = true)")
     counts = {}
     for blk in ['Conventional', '1 fx SRS', '3 fx SBRT', '5 fx SBRT']:
         pg.click(f'#dcbar button[data-b="{blk}"]'); counts[blk] = pg.locator('#dctable tbody tr').count()
@@ -267,10 +270,10 @@ with sync_playwright() as p:
     pg.fill('#dc-q', 'spinal'); check('constraint filter (5 fx spinal cord: 3 rows)', pg.locator('#dctable tbody tr').count() == 3)
 
     # ===== 6. Reload: persistence and privacy =====
-    pg.reload(); pg.wait_for_timeout(500)
+    pg.reload(); pg.wait_for_timeout(500); pg.evaluate("document.querySelectorAll('details').forEach(d => d.open = true)")
     check('after reload: own tissues and edits kept', 'QA Glioma v2' in opts() and 'Lung (edited)' in opts())
     check('after reload: patient fields empty, approver kept', pg.input_value('#p-name') == '' and pg.input_value('#p-id') == '' and pg.input_value('#p-appr') == 'Dr. QA Approver')
-    pg.click('#dbfold summary'); pg.fill('#db-pass', 'wrong-passphrase'); pg.click('#db-unlock'); pg.wait_for_timeout(1500)
+    pg.evaluate("document.querySelectorAll('details').forEach(d => d.open = true)"); pg.fill('#db-pass', 'wrong-passphrase'); pg.click('#db-unlock'); pg.wait_for_timeout(1500)
     check('wrong passphrase refused after reload', 'Wrong passphrase' in pg.inner_text('#dbmsg'))
     pg.fill('#db-pass', 'qa-passphrase-1'); pg.click('#db-unlock'); pg.wait_for_timeout(1500)
     check('records kept after reload', pg.locator('#dbtable tbody tr').count() == 4)
@@ -312,7 +315,20 @@ with sync_playwright() as p:
     check('import style restores fields and logo', pg.input_value('#rs-inst') == 'QA Cancer Centre' and pg.locator('#rs-logoprev img').count() == 1)
     pg.select_option('#rs-style', 'default')
     check('switch back to default style restores department layout', pg.locator('#page img.corner').count() == 1)
-    pg.click('#about summary'); check('About shows version and author', 'version 1.8' in pg.inner_text('#about') and 'Edwin Ges Suárez' in pg.inner_text('#about'))
+    pg.evaluate("document.querySelectorAll('details').forEach(d => d.open = true)"); check('About shows version and author', 'version 1.8' in pg.inner_text('#about') and 'Edwin Ges Suárez' in pg.inner_text('#about'))
+
+    # ===== 6c. Layout and wording =====
+    pg.click('#t-gap'); pg.select_option('#tissue', label='Head and neck SCC')
+    for i, v in [('g-r', 5), ('g-d', 200), ('g-np', 25), ('g-na', 10), ('g-tp', 21), ('g-tk', 28)]: pg.fill('#' + i, str(v))
+    t = pg.inner_text('#page')
+    check('report with 0 extra fractions does not say more fractions are needed', 'add more fractions' not in t and 'no additional fractions are needed' in t, t[-300:])
+    pg.fill('#g-tp', ''); pg.fill('#g-tk', '')
+    pg2 = ctx.new_page(); pg2.route('**/fonts.*/**', lambda r: r.abort()); pg2.goto(APP)
+    st = pg2.evaluate("[...document.querySelectorAll('details.fold')].map(d => d.id + ':' + d.open)")
+    check('on load only Calculations is open; tissue parameters always visible', st[0] == 'calcfold:true' and all(x.endswith(':false') for x in st[1:]) and pg2.is_visible('#ab'), st)
+    col = pg2.evaluate("getComputedStyle(document.querySelector('details.fold>summary'), '::before').color")
+    check('fold arrows are green', col == 'rgb(30, 158, 74)', col)
+    pg2.close()
 
     # ===== 7. Phone width =====
     pg.set_viewport_size({'width': 360, 'height': 800}); pg.wait_for_timeout(300)

@@ -26,7 +26,9 @@ Word download and printing work when the file is opened directly in a browser.
 
 ## Validation
 
-`tests/qa_full.py` runs the full end-to-end check (87 checks: tissue library, all calculators against hand calculations, report and Word files, encrypted database and Excel export, dose constraints, persistence, phone layout). Run it after every change: `python3 tests/qa_full.py`.
+`tests/qa_full.py` runs the full end-to-end check (91 checks: tissue library, all calculators against hand calculations, report and Word files, encrypted database and Excel export, dose constraints, persistence, phone layout). Run it after every change: `python3 tests/qa_full.py`.
+
+`tests/qa_stress.py` tries to break the tool (81 checks): hostile and extreme values in every field, HTML/script injection in all text fields and generated files, malformed CSV and style files, a 1000-row tissue import, oversized logos, 150 database records, corrupted backups, rapid tab switching, reload during an edit and blocked browser storage.
 
 
 `tests/qa_run.py` (Playwright) compares the app against independent hand calculations, published worked examples (RCR 2019, Appendix B) and the original spreadsheet, and checks the generated Word files.
