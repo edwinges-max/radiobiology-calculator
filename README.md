@@ -1,0 +1,30 @@
+# Radiobiology calculator
+
+Single-file, offline web app for linear-quadratic radiobiology calculations in radiotherapy.
+
+## Features
+
+- **First fractions correction**: new dose per fraction for the remaining fractions so the total BED matches the prescription.
+- **Treatment interruption correction**: extra fractions, n = k·R / [d·(1 + d/(α/β))].
+- **Dose per fraction change**: remaining fractions at the prescribed dose per fraction.
+- **BED and EQD2**, with an optional time factor (k, Tk).
+- **Tissue library**: Albireo Target values from the department spreadsheet (not independently verified) plus literature pairs (RCR 2019 head and neck; Partridge 2011 / Ramroth 2016 NSCLC). Users can add their own entries (stored in the browser only).
+- **Dose constraints**: Mobius3D "Dose Volume Histogram Limits" chart (conventional, 1, 3 and 5 fractions) with a verification flag per row.
+- **Report**: department layout, downloadable as Word (.docx) or printed to PDF. Patient details are never stored.
+
+## Usage
+
+Open `index.html` in a browser. No installation or internet connection is required.
+Word download and printing work when the file is opened directly in a browser.
+
+## Validation
+
+`tests/qa_run.py` (Playwright) compares the app against independent hand calculations, published worked examples (RCR 2019, Appendix B) and the original spreadsheet, and checks the generated Word files.
+
+## Limitations
+
+- The interruption correction uses k·R and does not apply Tk or the extra time added by the extra fractions.
+- Albireo Target α/β and k values have not been checked against the Albireo library.
+- 33 dose constraint rows are not yet verified against their primary source (flagged "?").
+
+Results must be independently checked before clinical use.
