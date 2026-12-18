@@ -21,6 +21,7 @@ input,select,button{font:inherit;font-size:16px}
 input,select{width:100%;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
 button{min-height:44px;padding:8px 16px;border-radius:8px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);cursor:pointer;font-weight:600}
 button.ghost{background:transparent;color:var(--ink)}
+button:disabled{opacity:.35;cursor:not-allowed}
 :focus-visible{outline:3px solid #2f6fed;outline-offset:2px}
 label{display:block;font-size:14px;color:var(--mut);margin-bottom:4px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -510,6 +511,7 @@ function renderLib(){
       return m >= 0 ? row(lib[m], 'Edited (' + (t.grp === 'Albireo Target' ? 'Albireo' : 'Literature') + ')', ebtn('data-edit', m) + ` <button class="ghost" data-del="${m}" type="button">Restore original</button>`)
                     : row(t, t.grp === 'Albireo Target' ? 'Albireo' : 'Literature', ebtn('data-bedit', i)); }).join('') +
     own.map(([t,i]) => row(t, '', ebtn('data-edit', i) + ` <button class="ghost" data-del="${i}" type="button">Remove</button>`)).join('') + '</tbody></table></div>';
+  if (typeof editing !== 'undefined' && editing) lockTable(true);
 }
 $('tissue').addEventListener('change', e => {
   const v = e.target.value, t = v[0] === 'b' ? BUILTIN[v.slice(1)] : v[0] === 'u' ? lib[v.slice(1)] : null;
@@ -526,10 +528,11 @@ $('tissue').addEventListener('change', e => {
 let editing = null;
 const N = ['n-name','n-ab','n-k','n-tk','n-src'];
 function editMode(name){
-  editing = name; $('n-add').textContent = 'Save changes'; $('n-cancel').hidden = false;
+  editing = name; $('n-add').textContent = 'Save changes'; $('n-cancel').hidden = false; lockTable(true);
   $('n-mode').hidden = false; $('n-mode').textContent = `Editing ${name}. Change the values, then Save changes or Cancel.`;
 }
-function endEdit(){ editing = null; $('n-add').textContent = 'Add tissue'; $('n-cancel').hidden = true; $('n-mode').hidden = true; N.forEach(i => $(i).value = ''); }
+function lockTable(on){ $('libtable').querySelectorAll('button').forEach(b => b.disabled = on); $('lib-csv').disabled = on; }
+function endEdit(){ editing = null; lockTable(false); $('n-add').textContent = 'Add tissue'; $('n-cancel').hidden = true; $('n-mode').hidden = true; N.forEach(i => $(i).value = ''); }
 $('n-cancel').addEventListener('click', () => { const n = editing; endEdit(); libMsg(n ? `Edit of ${n} cancelled, nothing changed.` : ''); });
 $('n-add').addEventListener('click', () => {
   const name = $('n-name').value.trim(), ab = num('n-ab'), src = $('n-src').value.trim();
@@ -545,7 +548,8 @@ $('libtable').addEventListener('click', e => {
   const ed = e.target.dataset.edit, be = e.target.dataset.bedit;
   if (be != null || ed != null){ const t = be != null ? BUILTIN[be] : lib[ed]; editMode(t.name); $('n-name').value = t.name; $('n-ab').value = t.ab ?? ''; $('n-k').value = t.k ?? ''; $('n-tk').value = t.tk ?? ''; $('n-src').value = t.src; $('n-name').focus(); return; }
   const i = e.target.dataset.del; if (i == null) return;
-  lib.splice(Number(i), 1); save(); renderLib();
+  if (e.target.dataset.sure !== '1'){ e.target.dataset.sure = '1'; e.target.textContent = 'Confirm'; return; }
+  const n = lib[Number(i)].name; lib.splice(Number(i), 1); save(); renderLib(); libMsg(`${n}: ${BUILTIN.some(b => b.name.toLowerCase() === n.toLowerCase()) ? 'original values restored' : 'removed'}.`);
 });
 // Insert or update a personal tissue by name (case-insensitive). Returns true when it updated one.
 function upsert(t){
